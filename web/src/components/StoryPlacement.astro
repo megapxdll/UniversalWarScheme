@@ -1,0 +1,27 @@
+---
+import { getLore, isStoryVisible, type LoreEntity } from "../lib/lore";
+import { episodesReferencing, storyTitle } from "../lib/story";
+import { getStoryOutline } from "../lib/story-index";
+
+interface Props {
+  entity: LoreEntity;
+}
+
+const { entity } = Astro.props;
+const episodes = isStoryVisible() ? episodesReferencing(getStoryOutline(), entity.id, getLore().resolve) : [];
+---
+
+{episodes.length > 0 && (
+  <section class="mt-10 codex-panel p-5">
+    <h2 class="rune-label text-dim">В рассказе</h2>
+    <ul class="mt-3 space-y-2">
+      {episodes.map((episode) => (
+        <li>
+          <a class="text-gold hover:text-gold-soft" href={episode.node.href}>
+            {episode.label} · {storyTitle(episode.node.title)}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+)}

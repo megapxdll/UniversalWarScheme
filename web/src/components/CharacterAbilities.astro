@@ -16,8 +16,8 @@ const kindClass: Record<string, string> = {
 
 {
   abilities.length > 0 && (
-    <section class="mb-8 rounded-2xl border border-line bg-panel/70 p-5">
-      <h2 class="text-xs uppercase tracking-[0.18em] text-dim">Способности</h2>
+    <section class="mb-8 codex-panel p-5">
+      <h2 class="rune-label text-dim">Способности</h2>
       <ul class="mt-4 space-y-4">
         {abilities.map((ability) => (
           <li class="rounded-xl border border-line/80 bg-ink/40 p-4">
@@ -25,7 +25,7 @@ const kindClass: Record<string, string> = {
               <h3 class="font-display text-xl text-gold-soft">{ability.name}</h3>
               <span
                 class:list={[
-                  "rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-[0.14em]",
+                  "rounded-full border px-2 py-0.5 rune-label text-[0.75rem]",
                   kindClass[ability.kind] ?? kindClass.пассивная,
                 ]}
               >

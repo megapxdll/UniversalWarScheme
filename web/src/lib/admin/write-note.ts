@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
-import { getVaultRoot, type EntityType } from "../lore";
-import { dumpScalar, dumpWikiLine, dumpWikiList, safeNoteName, wiki } from "./yaml";
+import { getLore, getVaultRoot, type EntityType } from "../lore";
+import { dumpScalar, dumpWikiLine, dumpWikiList, safeNoteName, stripWiki, wiki } from "./yaml";
 
 export const TYPE_FOLDERS: Record<EntityType, string> = {
   character: "01_Characters",
@@ -11,6 +11,8 @@ export const TYPE_FOLDERS: Record<EntityType, string> = {
   location: "04_Locations",
   faction: "05_Factions",
   rule: "06_Rules",
+  season: "08_Seasons",
+  episode: "08_Seasons",
 };
 
 export const CHARACTER_FOLDERS = [
@@ -63,6 +65,15 @@ export function resolveNotePath(payload: CreatePayload): string {
   if (payload.type === "character") {
     const sub = payload.characterFolder?.trim() || "New World Characters";
     return path.join(root, typeFolder, sub, `${title}.md`);
+  }
+  if (payload.type === "season") {
+    return path.join(root, typeFolder, title, `${title}.md`);
+  }
+  if (payload.type === "episode") {
+    const season = getLore().resolve(stripWiki(field(payload.fields, "season")));
+    if (season?.type === "season") {
+      return path.join(root, path.dirname(season.sourcePath), `${title}.md`);
+    }
   }
   return path.join(root, typeFolder, `${title}.md`);
 }
@@ -428,6 +439,60 @@ ${field(fields, "openQuestions") || "-"}
 `;
 }
 
+// Шаблоны сезона и серии: только подписи полей, без содержания (канон пишет автор).
+function seasonMarkdown(title: string, fields: Record<string, unknown>): string {
+  return `---
+type: season
+status: draft
+tags: [season]
+номер: ${dumpScalar(fields.number)}
+название: ${dumpScalar(field(fields, "name"))}
+герой: ${dumpScalar(wiki(field(fields, "hero"))) || '""'}
+эпохи: ${dumpWikiList(list(fields.epochs))}
+логлайн: ${dumpScalar(field(fields, "logline"))}
+---
+
+# ${title}
+
+## О сезоне
+
+
+## Чем заканчивается
+
+
+## Серии
+
+`;
+}
+
+function episodeMarkdown(title: string, fields: Record<string, unknown>): string {
+  return `---
+type: episode
+status: draft
+tags: [episode]
+сезон: ${dumpScalar(wiki(field(fields, "season"))) || '""'}
+номер: ${dumpScalar(fields.number)}
+эпоха: ${dumpScalar(wiki(field(fields, "epoch"))) || '""'}
+участники: ${dumpWikiList(list(fields.participants))}
+события: ${dumpWikiList(list(fields.events))}
+место: ${dumpScalar(wiki(field(fields, "place"))) || '""'}
+---
+
+# ${title}
+
+## Кратко
+
+
+## Сцены
+
+### Сцена 1 — 
+
+
+## Заметки автора
+
+`;
+}
+
 export function renderNote(payload: CreatePayload, wikiTitle?: string): string {
   const title = wikiTitle || safeNoteName(payload.title);
   const aliases = list(payload.aliases);
@@ -444,6 +509,10 @@ export function renderNote(payload: CreatePayload, wikiTitle?: string): string {
       return periodMarkdown(title, aliases, payload.fields);
     case "rule":
       return ruleMarkdown(title, payload.fields);
+    case "season":
+      return seasonMarkdown(title, payload.fields);
+    case "episode":
+      return episodeMarkdown(title, payload.fields);
     default:
       throw new Error("Неизвестный тип записи");
   }

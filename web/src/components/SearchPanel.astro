@@ -1,12 +1,16 @@
 ---
-import { COLLECTIONS, TYPE_LABELS, type LoreEntity } from "../lib/lore";
+import { COLLECTIONS, TYPE_LABELS, isStoryVisible, type LoreEntity } from "../lib/lore";
+import { searchTypes } from "../lib/story";
 
 interface Props {
   entities: LoreEntity[];
 }
 
 const { entities } = Astro.props;
-const types = Object.values(COLLECTIONS).map((collection) => collection.type);
+const types = searchTypes(
+  Object.values(COLLECTIONS).map((collection) => collection.type),
+  isStoryVisible(),
+);
 const searchItems = entities.map((entity) => ({
   title: entity.title,
   href: entity.href,
@@ -31,7 +35,7 @@ const searchItems = entities.map((entity) => ({
 
 <div class="space-y-5">
   <label class="block">
-    <span class="mb-2 block text-xs uppercase tracking-[0.16em] text-dim">Запрос</span>
+    <span class="mb-2 block rune-label text-dim">Запрос</span>
     <input
       id="lore-search"
       type="search"
@@ -83,7 +87,7 @@ const searchItems = entities.map((entity) => ({
       .map(
         (item) => `
         <a href="${escapeHtml(item.href)}" class="block rounded-xl border border-line bg-panel/80 p-4 hover:border-gold/50">
-          <div class="text-xs uppercase tracking-[0.16em] text-dim">${escapeHtml(item.typeLabel)}${item.status === "draft" ? " · черновик" : ""}</div>
+          <div class="rune-label text-dim">${escapeHtml(item.typeLabel)}${item.status === "draft" ? " · черновик" : ""}</div>
           <div class="mt-1 font-display text-2xl text-gold-soft">${escapeHtml(item.title)}</div>
           ${item.excerpt ? `<p class="mt-2 text-sm text-dim">${escapeHtml(item.excerpt)}</p>` : ""}
         </a>

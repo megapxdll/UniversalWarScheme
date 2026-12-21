@@ -14,8 +14,8 @@ const home = STORIES[character.story];
 ---
 
 <section class="mt-10 grid gap-6 lg:grid-cols-2">
-  <div class="rounded-2xl border border-line bg-panel/70 p-5">
-    <h2 class="text-xs uppercase tracking-[0.18em] text-dim">{home.kicker}</h2>
+  <div class="codex-panel p-5">
+    <h2 class="rune-label text-dim">{home.kicker}</h2>
     {local.length ? (
       <ul class="mt-3 space-y-2">
         {local.map((event) => (
@@ -29,8 +29,8 @@ const home = STORIES[character.story];
       <p class="mt-3 text-sm text-dim">Локальных событий этой истории пока нет.</p>
     )}
   </div>
-  <div class="rounded-2xl border border-line bg-panel/70 p-5">
-    <h2 class="text-xs uppercase tracking-[0.18em] text-dim">Связки во вселенную</h2>
+  <div class="codex-panel p-5">
+    <h2 class="rune-label text-dim">Связки во вселенную</h2>
     <p class="mt-2 text-sm text-dim">
       Карточка остаётся в своей истории. Ниже события других линий, где этот персонаж участвовал.
     </p>

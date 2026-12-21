@@ -9,35 +9,36 @@ interface Props {
 const { entity } = Astro.props;
 const subtitle = cardSubtitle(entity);
 const portrait = entity.extra.portraitUrl;
+const isCharacter = entity.type === "character";
 ---
 
-<a
-  href={entity.href}
-  class="group flex gap-4 rounded-2xl border border-line bg-panel/80 p-5 transition hover:border-gold/50 hover:bg-panel"
->
+<a href={entity.href} class="lamp codex-panel group flex gap-5 p-5">
   {
     portrait && (
-      <img
-        src={portrait}
-        alt=""
-        class={entity.type === "character"
-          ? "h-28 w-20 shrink-0 rounded-xl object-contain object-top bg-ink"
-          : "h-24 w-44 shrink-0 rounded-xl object-cover object-[center_20%] bg-ink"}
-      />
+      <div class:list={["shrink-0 overflow-hidden", isCharacter ? "arch-frame h-32 w-24" : "h-24 w-40 rounded-md border border-line"]}>
+        <img
+          src={portrait}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          class:list={[
+            "h-full w-full transition-transform duration-700 ease-out group-hover:scale-105",
+            isCharacter ? "object-cover object-[center_12%]" : "object-cover object-[center_20%]",
+          ]}
+        />
+      </div>
     )
   }
-  <div class="min-w-0">
-    <div class="mb-3 flex flex-wrap items-center gap-2 text-xs uppercase tracking-[0.18em] text-dim">
-      <span>{TYPE_LABELS[entity.type]}</span>
-      {entity.status === "draft" && (
-        <span class="rounded-full border border-gold/40 px-2 py-0.5 text-[10px] text-gold">Черновик</span>
-      )}
+  <div class="min-w-0 self-center">
+    <div class="mb-2 flex flex-wrap items-center gap-2 text-dim">
+      <span class="rune-label">{TYPE_LABELS[entity.type]}</span>
       <StoryChip world={entity.story} compact linked={false} />
+      {entity.status === "draft" && <span class="wax-seal">Черновик</span>}
       {entity.portraits.length > 1 && (
-        <span class="rounded-full border border-line px-2 py-0.5 text-[10px] text-mist">{entity.portraits.length} образа</span>
+        <span class="rune-label text-dim">{entity.portraits.length} образа</span>
       )}
     </div>
-    <h2 class="font-display text-2xl text-gold-soft group-hover:text-gold">{entity.title}</h2>
-    {subtitle && <p class="mt-2 text-sm leading-6 text-dim">{subtitle}</p>}
+    <h2 class="font-display text-[1.7rem] leading-tight text-gold-soft transition-colors group-hover:text-gold">{entity.title}</h2>
+    {subtitle && <p class="mt-1.5 font-sans text-[0.95rem] leading-6 text-dim">{subtitle}</p>}
   </div>
 </a>

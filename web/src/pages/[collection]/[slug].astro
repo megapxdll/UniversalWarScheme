@@ -5,6 +5,7 @@ import WikiBody from "../../components/WikiBody.astro";
 import PortraitCarousel from "../../components/PortraitCarousel.astro";
 import StoryAppearances from "../../components/StoryAppearances.astro";
 import StoryChip from "../../components/StoryChip.astro";
+import StoryPlacement from "../../components/StoryPlacement.astro";
 import CombatStats from "../../components/CombatStats.astro";
 import CharacterAbilities from "../../components/CharacterAbilities.astro";
 import {
@@ -19,7 +20,9 @@ import { STORIES } from "../../lib/story-world";
 
 export function getStaticPaths() {
   // Vault notes live outside src/; this re-runs in `astro dev` when the page module reloads.
-  return getLore().entities.map((entity) => ({
+  return getLore()
+    .entities.filter((entity) => entity.type !== "season" && entity.type !== "episode")
+    .map((entity) => ({
     params: {
       collection: collectionForType(entity.type),
       slug: entity.slug,
@@ -55,11 +58,11 @@ const collectionMeta = COLLECTIONS[collection];
       )
     }
     <div>
-      <div class="flex flex-wrap items-center gap-3 text-xs uppercase tracking-[0.18em] text-dim">
+      <div class="flex flex-wrap items-center gap-3 rune-label text-dim">
         <span>{TYPE_LABELS[entity.type]}</span>
         <StoryChip world={entity.story} />
         {entity.status === "draft" && (
-          <span class="rounded-full border border-gold/40 px-2 py-0.5 text-gold">Черновик</span>
+          <span class="wax-seal" title="Ещё не утверждено автором">Черновик</span>
         )}
       </div>
       <h1 class="mt-3 font-display text-5xl text-gold-soft">{entity.title}</h1>
@@ -150,9 +153,10 @@ const collectionMeta = COLLECTIONS[collection];
       {entity.type === "character" && <CharacterAbilities abilities={entity.abilities} />}
       <WikiBody entity={entity} />
       {entity.type === "character" && <StoryAppearances character={entity} />}
+      {(entity.type === "period" || entity.type === "event") && <StoryPlacement entity={entity} />}
     </article>
-    <aside class="h-fit rounded-2xl border border-line bg-panel/70 p-5">
-      <h2 class="text-xs uppercase tracking-[0.18em] text-dim">Упоминается в</h2>
+    <aside class="h-fit codex-panel p-5">
+      <h2 class="rune-label text-dim">Упоминается в</h2>
       {
         mentionedIn.length ? (
           <ul class="mt-3 space-y-2">

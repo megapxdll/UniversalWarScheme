@@ -1,5 +1,7 @@
 import type { APIRoute } from "astro";
-import { getLore } from "../lib/lore";
+import { getLore, isStoryVisible } from "../lib/lore";
+import { storyExport } from "../lib/story";
+import { getStoryOutline } from "../lib/story-index";
 
 export const GET: APIRoute = () => {
   const lore = getLore();
@@ -22,6 +24,8 @@ export const GET: APIRoute = () => {
       sourcePath: entity.sourcePath,
     })),
     edges: lore.edges,
+    // Оглавление рассказа — только когда история открыта (dev или PUBLIC_SHOW_STORY=1).
+    ...(isStoryVisible() ? { story: storyExport(getStoryOutline()) } : {}),
   };
 
   return new Response(JSON.stringify(payload, null, 2), {

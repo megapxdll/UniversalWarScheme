@@ -1,10 +1,11 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { z } from "zod";
-import { ENTITY_TYPES, TYPE_LABELS, getLore, type EntityType } from "../lore";
+import { ENTITY_TYPES, TYPE_LABELS, getLore, invalidateLore, type EntityType } from "../lore";
 import { CHARACTER_FOLDERS, writeNote, type CreatePayload } from "./write-note";
 import { syncBacklinks } from "./sync-links";
 import { parseNote } from "./parse-note";
 import { handleCanonImage, savePortrait } from "./images";
+import { saveNoteBody, writerDocument, writerOutline, writerStoryOutline } from "./writer";
 
 const Payload = z.object({
   type: z.string(),
@@ -88,6 +89,25 @@ export async function handleAdmin(req: IncomingMessage, res: ServerResponse): Pr
     return true;
   }
 
+  if (req.method === "GET" && url.pathname === "/api/admin/writer") {
+    send(res, 200, url.searchParams.get("view") === "story" ? writerStoryOutline() : writerOutline());
+    return true;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/admin/writer-doc") {
+    try {
+      const sourcePath = url.searchParams.get("path") ?? "";
+      if (!sourcePath) {
+        send(res, 400, { error: "Нужен путь записи" });
+        return true;
+      }
+      send(res, 200, writerDocument(sourcePath));
+    } catch (error) {
+      send(res, 404, { error: error instanceof Error ? error.message : "Запись не найдена" });
+    }
+    return true;
+  }
+
   if (req.method === "GET" && url.pathname === "/api/admin/note") {
     try {
       const sourcePath = url.searchParams.get("path") ?? "";
@@ -117,6 +137,27 @@ export async function handleAdmin(req: IncomingMessage, res: ServerResponse): Pr
     return true;
   }
 
+  if (req.method === "POST" && url.pathname === "/api/admin/save-body") {
+    try {
+      const parsed = z
+        .object({
+          sourcePath: z.string().trim().min(1),
+          body: z.string(),
+        })
+        .safeParse(JSON.parse((await readBody(req)) || "{}"));
+      if (!parsed.success) {
+        send(res, 400, { error: parsed.error.issues[0]?.message ?? "Некорректные данные" });
+        return true;
+      }
+      const saved = saveNoteBody(parsed.data.sourcePath, parsed.data.body);
+      invalidateLore();
+      send(res, 200, { ok: true, ...saved });
+    } catch (error) {
+      send(res, 500, { error: error instanceof Error ? error.message : "Не удалось сохранить текст" });
+    }
+    return true;
+  }
+
   if (req.method === "POST" && (url.pathname === "/api/admin/create" || url.pathname === "/api/admin/update")) {
     try {
       const parsed = Payload.safeParse(JSON.parse((await readBody(req)) || "{}"));
@@ -136,6 +177,7 @@ export async function handleAdmin(req: IncomingMessage, res: ServerResponse): Pr
         return true;
       }
       const written = writeNote(payload, sourcePath ? { sourcePath } : undefined);
+      invalidateLore();
       const linked = syncBacklinks(payload);
       send(res, url.pathname === "/api/admin/create" ? 201 : 200, createdBody(payload, written.relativePath, linked));
     } catch (error) {

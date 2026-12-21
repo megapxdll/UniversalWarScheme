@@ -1,0 +1,23 @@
+---
+import { getLore } from "../lib/lore";
+import { linkNames } from "../lib/story";
+
+interface Props {
+  value?: string;
+}
+
+const { value } = Astro.props;
+const lore = getLore();
+const items = linkNames(value).map((name) => ({ name, entity: lore.resolve(name) }));
+---
+
+{items.map((item, index) => (
+  <>
+    {index > 0 && ", "}
+    {item.entity ? (
+      <a class="text-gold hover:text-gold-soft" href={item.entity.href}>{item.entity.title}</a>
+    ) : (
+      <span>{item.name}</span>
+    )}
+  </>
+))}

@@ -1,0 +1,74 @@
+---
+import Layout from "../../components/Layout.astro";
+import MetaList from "../../components/MetaList.astro";
+import StoryLinks from "../../components/StoryLinks.astro";
+import WikiBody from "../../components/WikiBody.astro";
+import { getLore, isStoryVisible } from "../../lib/lore";
+import { sitePath } from "../../lib/paths";
+import { getStoryOutline } from "../../lib/story-index";
+import { storyTitle } from "../../lib/story";
+
+export function getStaticPaths() {
+  if (!isStoryVisible()) return [];
+  return getLore()
+    .entities.filter((entity) => entity.type === "season")
+    .map((entity) => ({ params: { slug: entity.slug } }));
+}
+
+const { slug } = Astro.params;
+const entity = getLore().entities.find((item) => item.type === "season" && item.slug === slug);
+if (!entity) return Astro.redirect(sitePath("/404"));
+const season = getStoryOutline().seasons.find((item) => item.node.id === entity.id);
+// Первые строки «Кратко» каждой серии.
+const excerpts = new Map(getLore().entities.map((item) => [item.id, item.excerpt.slice(0, 160)]));
+---
+
+<Layout title={entity.title} description={entity.extra.logline || entity.excerpt || "Сезон Universe War History."}>
+  <a href={sitePath("/seasons")} class="text-sm text-gold hover:text-gold-soft">← История</a>
+  <div class="mt-4 flex flex-wrap items-center gap-3 rune-label text-dim">
+    <span>{season?.label ?? "Сезон"}</span>
+    {entity.status === "draft" && <span class="wax-seal" title="Ещё не утверждено автором">Черновик</span>}
+  </div>
+  <h1 class="mt-3 font-display text-5xl text-gold-soft">{entity.title}</h1>
+  {entity.extra.logline && <p class="mt-3 max-w-2xl text-lg text-mist">{entity.extra.logline}</p>}
+  {import.meta.env.DEV && (
+    <a class="mt-3 inline-block text-sm text-gold hover:text-gold-soft" href={sitePath(`/admin/writer?path=${encodeURIComponent(entity.sourcePath)}`)}>
+      Писать в режиме писателя
+    </a>
+  )}
+  <div class="mt-8 grid gap-8 lg:grid-cols-[1fr_18rem]">
+    <article>
+      {(entity.extra.hero || entity.extra.epochs) && (
+        <dl class="mb-8 grid gap-3 codex-panel p-5 sm:grid-cols-2">
+          {entity.extra.hero && (
+            <div><dt class="rune-label text-dim">Герой</dt><dd class="mt-1 text-mist"><StoryLinks value={entity.extra.hero} /></dd></div>
+          )}
+          {entity.extra.epochs && (
+            <div><dt class="rune-label text-dim">Эпохи</dt><dd class="mt-1 text-mist"><StoryLinks value={entity.extra.epochs} /></dd></div>
+          )}
+        </dl>
+      )}
+      <WikiBody entity={entity} />
+    </article>
+    <aside class="h-fit codex-panel p-5">
+      <h2 class="rune-label text-dim">Серии</h2>
+      {season && season.episodes.length ? (
+        <ol class="mt-3 space-y-3">
+          {season.episodes.map((episode) => (
+            <li>
+              <a class="text-gold hover:text-gold-soft" href={episode.node.href}>
+                {episode.label} · {storyTitle(episode.node.title)}
+              </a>
+              {episode.node.extra.epoch && (
+                <div class="text-xs text-dim"><StoryLinks value={episode.node.extra.epoch} /></div>
+              )}
+              {excerpts.get(episode.node.id) && <p class="mt-1 text-sm text-dim">{excerpts.get(episode.node.id)}</p>}
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p class="mt-3 text-sm text-dim">Серий пока нет.</p>
+      )}
+    </aside>
+  </div>
+</Layout>

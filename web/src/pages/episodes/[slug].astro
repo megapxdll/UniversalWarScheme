@@ -1,0 +1,84 @@
+---
+import Layout from "../../components/Layout.astro";
+import StoryLinks from "../../components/StoryLinks.astro";
+import WikiBody from "../../components/WikiBody.astro";
+import { getLore, isStoryVisible } from "../../lib/lore";
+import { sitePath } from "../../lib/paths";
+import { episodeNeighbors, linkNames, storyTitle } from "../../lib/story";
+import { getStoryOutline } from "../../lib/story-index";
+
+export function getStaticPaths() {
+  if (!isStoryVisible()) return [];
+  return getLore()
+    .entities.filter((entity) => entity.type === "episode")
+    .map((entity) => ({ params: { slug: entity.slug } }));
+}
+
+const { slug } = Astro.params;
+const lore = getLore();
+const entity = lore.entities.find((item) => item.type === "episode" && item.slug === slug);
+if (!entity) return Astro.redirect(sitePath("/404"));
+const outline = getStoryOutline();
+const episode = [...outline.seasons.flatMap((s) => s.episodes), ...outline.orphans].find((item) => item.node.id === entity.id);
+const { prev, next } = episodeNeighbors(outline, entity.id);
+const cast = linkNames(entity.extra.participants)
+  .map((name) => lore.resolve(name))
+  .filter((item) => item !== undefined);
+---
+
+<Layout title={entity.title} description={entity.excerpt || "Серия Universe War History."}>
+  {episode?.season ? (
+    <a href={episode.season.node.href} class="text-sm text-gold hover:text-gold-soft">← {episode.season.label} · {storyTitle(episode.season.node.title)}</a>
+  ) : (
+    <a href={sitePath("/seasons")} class="text-sm text-gold hover:text-gold-soft">← История · без сезона</a>
+  )}
+  <div class="mt-4 flex flex-wrap items-center gap-3 rune-label text-dim">
+    <span>{episode?.label ?? "Серия"}</span>
+    {entity.status === "draft" && <span class="wax-seal" title="Ещё не утверждено автором">Черновик</span>}
+  </div>
+  <h1 class="mt-3 font-display text-5xl text-gold-soft">{entity.title}</h1>
+  {import.meta.env.DEV && (
+    <a class="mt-3 inline-block text-sm text-gold hover:text-gold-soft" href={sitePath(`/admin/writer?path=${encodeURIComponent(entity.sourcePath)}`)}>
+      Писать в режиме писателя
+    </a>
+  )}
+  <div class="mt-8 grid gap-8 lg:grid-cols-[1fr_18rem]">
+    <article>
+      {(entity.extra.epoch || entity.extra.eventPlace || entity.extra.events) && (
+        <dl class="mb-8 grid gap-3 codex-panel p-5 sm:grid-cols-2">
+          {entity.extra.epoch && (
+            <div><dt class="rune-label text-dim">Эпоха</dt><dd class="mt-1 text-mist"><StoryLinks value={entity.extra.epoch} /></dd></div>
+          )}
+          {entity.extra.eventPlace && (
+            <div><dt class="rune-label text-dim">Место</dt><dd class="mt-1 text-mist"><StoryLinks value={entity.extra.eventPlace} /></dd></div>
+          )}
+          {entity.extra.events && (
+            <div class="sm:col-span-2"><dt class="rune-label text-dim">События</dt><dd class="mt-1 text-mist"><StoryLinks value={entity.extra.events} /></dd></div>
+          )}
+        </dl>
+      )}
+      <WikiBody entity={entity} />
+      <nav class="mt-10 flex flex-wrap justify-between gap-4 border-t border-line pt-5 text-sm" aria-label="Серии по порядку">
+        {prev ? <a class="text-gold hover:text-gold-soft" href={prev.node.href}>← {prev.label} · {storyTitle(prev.node.title)}</a> : <span />}
+        {next ? <a class="text-gold hover:text-gold-soft" href={next.node.href}>{next.label} · {storyTitle(next.node.title)} →</a> : <span />}
+      </nav>
+    </article>
+    <aside class="h-fit codex-panel p-5">
+      <h2 class="rune-label text-dim">Участники</h2>
+      {cast.length ? (
+        <ul class="mt-3 space-y-3">
+          {cast.map((person) => (
+            <li class="flex items-center gap-3">
+              {person.portraits[0]?.url && (
+                <img src={person.portraits[0].url} alt="" class="h-10 w-10 rounded-full object-cover" loading="lazy" />
+              )}
+              <a class="text-gold hover:text-gold-soft" href={person.href}>{person.title}</a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="mt-3 text-sm text-dim">Участники не указаны.</p>
+      )}
+    </aside>
+  </div>
+</Layout>

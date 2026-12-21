@@ -10,11 +10,7 @@ interface Props {
 
 const { world, compact = false, linked = true } = Astro.props;
 const story = STORIES[world];
-const classes = [
-  "rounded-full border border-gold/35 text-gold",
-  compact ? "px-2 py-0.5 text-[10px] uppercase tracking-[0.16em]" : "px-2.5 py-1 text-xs uppercase tracking-[0.16em]",
-  linked ? "hover:border-gold hover:text-gold-soft" : "",
-];
+const classes = ["world-chip", `world-${world}`, compact ? "px-2 py-0 text-[0.85rem]" : "px-2.5 py-0.5 text-[0.95rem]"];
 ---
 
 {linked ? (

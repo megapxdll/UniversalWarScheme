@@ -6,9 +6,12 @@ import { sortEntitiesForCollection } from "../../lib/chronology";
 import { sitePath } from "../../lib/paths";
 
 export function getStaticPaths() {
-  return (Object.keys(COLLECTIONS) as (keyof typeof COLLECTIONS)[]).map((collection) => ({
-    params: { collection },
-  }));
+  // Сезоны и серии рендерят свои страницы в src/pages/seasons и src/pages/episodes.
+  return (Object.keys(COLLECTIONS) as (keyof typeof COLLECTIONS)[])
+    .filter((collection) => collection !== "seasons" && collection !== "episodes")
+    .map((collection) => ({
+      params: { collection },
+    }));
 }
 
 const { collection } = Astro.params;
@@ -21,7 +24,6 @@ const entities = sortEntitiesForCollection(entitiesOf(meta.type));
 ---
 
 <Layout title={meta.title} description={`Канон: ${meta.title.toLowerCase()} вселенной Universe War History.`}>
-  <p class="text-xs uppercase tracking-[0.28em] text-gold">Канон</p>
   <h1 class="mt-3 font-display text-5xl text-gold-soft">{meta.title}</h1>
   <p class="mt-4 max-w-2xl text-dim">
     {
@@ -34,7 +36,7 @@ const entities = sortEntitiesForCollection(entitiesOf(meta.type));
     collection === "characters" && (
       <p class="mt-3 text-sm">
         <a class="text-gold hover:text-gold-soft" href={sitePath("/stats")}>
-          Таблица статистики персонажей →
+          Таблица статистики персонажей
         </a>
       </p>
     )

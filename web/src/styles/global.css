@@ -1,39 +1,305 @@
 @import "tailwindcss";
 
+/*
+  Тема «Звёздный кодекс».
+  Ночь цвета чернил-баклажана, пергаментный текст, листовое золото для орнамента
+  и у каждой истории свой цвет: Земля — патина, Титания — арканная лазурь, Вселенная — золото.
+  Имена токенов прежние (void, ink, panel, gold…), чтобы все страницы перекрасились сразу.
+*/
 @theme {
-  --font-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
-  --font-sans: "Manrope", system-ui, sans-serif;
-  --color-void: #07090e;
-  --color-ink: #10141c;
-  --color-panel: #171d28;
-  --color-line: #2a3344;
-  --color-gold: #d4b060;
-  --color-gold-soft: #ead7a2;
-  --color-mist: #d7d1c4;
-  --color-dim: #8d867b;
-  --color-ice: #8eb8d4;
-  --color-ember: #c45c4a;
+  --font-display: "Forum", "Alegreya", Georgia, serif;
+  --font-body: "Alegreya", Georgia, "Times New Roman", serif;
+  --font-sans: "Alegreya Sans", "Alegreya", system-ui, sans-serif;
+
+  --color-void: #110d1b;
+  --color-ink: #181326;
+  --color-panel: #201a31;
+  --color-line: #3a2f52;
+  --color-gold: #dcb062;
+  --color-gold-soft: #f1e1b8;
+  --color-mist: #e2d8c4;
+  --color-dim: #a397b3;
+  --color-ice: #93b6ee;
+  --color-ember: #d65a3c;
+  --color-patina: #74c4a8;
+
+  --animate-twinkle: twinkle 4s ease-in-out infinite;
+}
+
+:root {
+  --world-earth: var(--color-patina);
+  --world-titania: var(--color-ice);
+  --world-universe: var(--color-gold);
+  --ease-spell: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: dark;
+}
+
+/* Переход между страницами: лист темнеет и проявляется, как чернила. */
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(root) {
+  animation: 260ms ease-in both ink-out;
+}
+
+::view-transition-new(root) {
+  animation: 520ms var(--ease-spell) both ink-in;
+}
+
+@keyframes ink-out {
+  to {
+    opacity: 0;
+    filter: blur(6px) brightness(0.6);
+  }
+}
+
+@keyframes ink-in {
+  from {
+    opacity: 0;
+    filter: blur(8px) saturate(0.4);
+  }
 }
 
 html {
-  background: var(--color-void);
+  background-color: var(--color-void);
+  background-image:
+    radial-gradient(1100px 620px at 12% -10%, rgba(116, 196, 168, 0.08), transparent 60%),
+    radial-gradient(900px 560px at 95% 4%, rgba(147, 182, 238, 0.1), transparent 55%),
+    radial-gradient(1000px 520px at 50% 108%, rgba(214, 90, 60, 0.07), transparent 60%);
+  background-attachment: fixed;
   color: var(--color-mist);
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
   min-height: 100vh;
+  font-family: var(--font-body);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  font-variant-numeric: oldstyle-nums proportional-nums;
+  font-kerning: normal;
+  background: transparent;
+}
+
+/* Зерно пергамента поверх всего фона: даёт «бумагу» вместо гладкой заливки. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.08;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .9 0 0 0 0 .85 0 0 0 0 .7 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+::selection {
+  background: rgba(220, 176, 98, 0.35);
+  color: var(--color-gold-soft);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+h1.font-display,
+h2.font-display {
+  letter-spacing: 0.01em;
+  font-weight: 400;
+  text-wrap: balance;
+}
+
+h1.font-display {
+  text-shadow: 0 0 28px rgba(220, 176, 98, 0.18);
+}
+
+/* Подпись в духе рукописи: капитель вместо КАПСА. Заменяет старые uppercase-ярлыки. */
+.rune-label {
   font-family: var(--font-sans);
+  font-size: 0.98rem;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.08em;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+/* Рамка кодекса: тонкая внешняя линия, внутренняя «полоса поля», мягкий свет сверху. */
+.codex-panel {
+  position: relative;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-line);
   background:
-    radial-gradient(1200px 560px at 8% -12%, rgba(212, 176, 96, 0.1), transparent 55%),
-    radial-gradient(900px 480px at 100% 0%, rgba(90, 130, 190, 0.12), transparent 50%),
-    radial-gradient(700px 400px at 50% 100%, rgba(196, 92, 74, 0.08), transparent 55%),
-    var(--color-void);
+    linear-gradient(180deg, rgba(241, 225, 184, 0.035), transparent 40%),
+    rgba(32, 26, 49, 0.72);
+  box-shadow:
+    inset 0 0 0 4px rgba(17, 13, 27, 0.55),
+    inset 0 0 0 5px rgba(220, 176, 98, 0.08),
+    0 18px 40px -28px rgba(0, 0, 0, 0.9);
+}
+
+.codex-row {
+  border-radius: 0.375rem;
+  border: 1px solid rgba(58, 47, 82, 0.7);
+  background: rgba(24, 19, 38, 0.55);
+}
+
+/* Свет лампы, который идёт за курсором по карточке (переменные ставит scripts в Layout). */
+.lamp {
+  --mx: 50%;
+  --my: 0%;
+  isolation: isolate;
+  transition:
+    border-color 0.3s ease,
+    transform 0.35s var(--ease-spell);
+}
+
+.lamp::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  background: radial-gradient(320px circle at var(--mx) var(--my), rgba(220, 176, 98, 0.13), transparent 65%);
+}
+
+.lamp:hover,
+.lamp:focus-visible {
+  border-color: rgba(220, 176, 98, 0.55);
+}
+
+.lamp:hover::after,
+.lamp:focus-visible::after {
+  opacity: 1;
+}
+
+/* Арочная рама портрета, как окно в соборе. */
+.arch-frame {
+  border-radius: 999px 999px 0.375rem 0.375rem;
+  border: 1px solid rgba(220, 176, 98, 0.35);
+  box-shadow:
+    inset 0 0 0 3px var(--color-ink),
+    0 0 0 1px rgba(17, 13, 27, 0.9);
+  background: radial-gradient(circle at 50% 30%, #2b2342, var(--color-ink) 70%);
+}
+
+/* Восковая печать для черновиков. */
+.wax-seal {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 999px;
+  padding: 0.05rem 0.55rem 0.1rem;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.06em;
+  color: #ffd9cc;
+  background: radial-gradient(circle at 35% 30%, #b94a32, #7e2a1c);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(214, 90, 60, 0.45);
+}
+
+/* Метка истории: цвет её мира. */
+.world-chip {
+  --chip: var(--color-gold);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--chip) 45%, transparent);
+  color: var(--chip);
+  font-family: var(--font-sans);
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.06em;
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.world-chip::before {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--chip);
+  box-shadow: 0 0 8px var(--chip);
+}
+
+a.world-chip:hover {
+  border-color: var(--chip);
+  background: color-mix(in oklab, var(--chip) 12%, transparent);
+}
+
+.world-earth { --chip: var(--world-earth); --world: var(--world-earth); }
+.world-titania { --chip: var(--world-titania); --world: var(--world-titania); }
+.world-universe { --chip: var(--world-universe); --world: var(--world-universe); }
+
+/* Орнаментальный разделитель: ромб между двумя линиями. */
+.flourish {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  color: rgba(220, 176, 98, 0.55);
+}
+
+.flourish::before,
+.flourish::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, transparent, currentColor 30%, currentColor 70%, transparent);
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  @view-transition {
+    navigation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 .prose-lore {
-  font-size: 1.05rem;
+  max-width: 68ch;
+  font-size: 1.125rem;
   line-height: 1.75;
   color: var(--color-mist);
+  hyphens: auto;
+}
+
+/* Буквица в начале текста статьи, как в рукописи. */
+.prose-lore > p:first-of-type::first-letter {
+  float: left;
+  margin: 0.08em 0.12em 0 0;
+  font-family: var(--font-display);
+  font-size: 3.6em;
+  line-height: 0.82;
+  color: var(--color-gold);
+  text-shadow: 0 0 18px rgba(220, 176, 98, 0.35);
 }
 
 .prose-lore h2,
@@ -45,7 +311,15 @@ body {
 }
 
 .prose-lore h2 {
-  font-size: 1.7rem;
+  font-size: 1.9rem;
+  font-weight: 400;
+}
+
+.prose-lore h2::before {
+  content: "❧ ";
+  color: var(--color-gold);
+  opacity: 0.7;
+  font-size: 0.8em;
 }
 
 .prose-lore p {
@@ -64,7 +338,7 @@ body {
 .prose-lore a {
   color: var(--color-gold);
   text-decoration: underline;
-  text-decoration-color: rgba(212, 176, 96, 0.4);
+  text-decoration-color: rgba(220, 176, 98, 0.4);
   text-underline-offset: 3px;
 }
 
@@ -93,7 +367,7 @@ body {
 .admin-input:focus,
 .admin-select:focus,
 .admin-textarea:focus {
-  box-shadow: 0 0 0 2px rgba(212, 176, 96, 0.35);
+  box-shadow: 0 0 0 2px rgba(220, 176, 98, 0.35);
 }
 
 .admin-label {
@@ -125,16 +399,16 @@ body {
   max-width: min(20rem, 100%);
   max-height: 36rem;
   object-fit: contain;
-  border-radius: 1rem;
+  border-radius: 0.5rem;
   border: 1px solid var(--color-line);
   margin: 1rem 0;
   background: var(--color-ink);
 }
 
 .catalog-tab.is-active {
-  border-color: rgba(212, 176, 96, 0.7);
+  border-color: rgba(220, 176, 98, 0.7);
   color: var(--color-gold-soft);
-  background: rgba(212, 176, 96, 0.08);
+  background: rgba(220, 176, 98, 0.08);
 }
 
 .picker-chip {

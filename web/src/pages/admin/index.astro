@@ -29,6 +29,19 @@ const directories = ENTITY_TYPES.map((type) => ({
   </p>
 
   <section class="mt-10">
+    <a
+      href={sitePath("/admin/writer")}
+      class="block rounded-2xl border border-gold/40 bg-gradient-to-br from-panel/90 to-ink/80 p-6 hover:border-gold/70"
+    >
+      <p class="text-xs uppercase tracking-[0.22em] text-gold">Режим писателя</p>
+      <h2 class="mt-2 font-display text-3xl text-gold-soft">Читать и править историю целиком</h2>
+      <p class="mt-3 max-w-2xl text-sm text-dim">
+        Оглавление эпох слева, текст главы по центру, открытые вопросы и битые ссылки справа. Правки сразу в vault.
+      </p>
+    </a>
+  </section>
+
+  <section class="mt-10">
     <h2 class="font-display text-3xl text-gold-soft">Справочники</h2>
     <p class="mt-2 text-sm text-dim">Всё, что уже лежит в vault — открыть, поправить, сменить картинку персонажа.</p>
     <div class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

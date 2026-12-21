@@ -65,7 +65,7 @@ const { autoOpen = false } = Astro.props;
     --paper-edge: #e2d0a4;
     --ink-soft: #2a2418;
     --ink-mute: #5c5344;
-    --gold-line: rgba(212, 176, 96, 0.55);
+    --gold-line: rgba(220, 176, 98, 0.55);
   }
 
   .world-book-trigger {
@@ -79,7 +79,7 @@ const { autoOpen = false } = Astro.props;
     border-radius: 1.5rem;
     border: 1px solid var(--color-line);
     background:
-      linear-gradient(135deg, rgba(212, 176, 96, 0.12), transparent 45%),
+      linear-gradient(135deg, rgba(220, 176, 98, 0.12), transparent 45%),
       linear-gradient(180deg, rgba(23, 29, 40, 0.95), rgba(16, 20, 28, 0.98));
     padding: 1.75rem 1.75rem 1.6rem;
     text-align: left;
@@ -89,7 +89,7 @@ const { autoOpen = false } = Astro.props;
   }
 
   .world-book-trigger:hover {
-    border-color: rgba(212, 176, 96, 0.55);
+    border-color: rgba(220, 176, 98, 0.55);
     transform: translateY(-2px);
   }
 
@@ -99,7 +99,7 @@ const { autoOpen = false } = Astro.props;
     width: 16rem;
     height: 16rem;
     border-radius: 999px;
-    background: radial-gradient(circle, rgba(212, 176, 96, 0.22), transparent 70%);
+    background: radial-gradient(circle, rgba(220, 176, 98, 0.22), transparent 70%);
     transition: transform 0.6s ease;
   }
 
@@ -179,7 +179,7 @@ const { autoOpen = false } = Astro.props;
       linear-gradient(180deg, #2a2118, #17120e);
     box-shadow:
       0 30px 80px rgba(0, 0, 0, 0.55),
-      inset 0 0 0 1px rgba(212, 176, 96, 0.18);
+      inset 0 0 0 1px rgba(220, 176, 98, 0.18);
     padding: 1rem 1rem 1rem 1.35rem;
   }
 
@@ -241,9 +241,9 @@ const { autoOpen = false } = Astro.props;
   .world-book-page__kicker {
     position: relative;
     margin: 0;
-    font-size: 0.72rem;
-    letter-spacing: 0.22em;
-    text-transform: uppercase;
+    font-size: 0.95rem;
+    letter-spacing: 0.08em;
+    font-variant-caps: all-small-caps;
     color: var(--ink-mute);
   }
 
@@ -252,7 +252,7 @@ const { autoOpen = false } = Astro.props;
     margin: 0.7rem 0 1rem;
     font-family: var(--font-display);
     font-size: clamp(2rem, 5vw, 3.1rem);
-    font-weight: 600;
+    font-weight: 400;
     line-height: 1.05;
     color: #1d1810;
   }
@@ -276,9 +276,9 @@ const { autoOpen = false } = Astro.props;
     margin-top: 1.4rem;
     padding-top: 0.85rem;
     border-top: 1px solid rgba(90, 60, 20, 0.18);
-    font-size: 0.8rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
+    font-size: 0.95rem;
+    letter-spacing: 0.08em;
+    font-variant-caps: all-small-caps;
     color: var(--ink-mute);
   }
 
@@ -332,7 +332,7 @@ const { autoOpen = false } = Astro.props;
     width: 0.45rem;
     height: 0.45rem;
     border-radius: 999px;
-    background: rgba(212, 176, 96, 0.25);
+    background: rgba(220, 176, 98, 0.25);
     border: 0;
     padding: 0;
   }

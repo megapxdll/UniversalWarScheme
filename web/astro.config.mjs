@@ -25,10 +25,14 @@ export default defineConfig({
               const id = mod.id?.replaceAll("\\", "/") ?? "";
               if (
                 id.includes("/src/lib/lore") ||
+                id.includes("/src/lib/story-index") ||
                 id.includes("/src/lib/world-book") ||
+                id.includes("/src/lib/admin/writer") ||
+                id.includes("/src/lib/chronology") ||
                 id.includes("/src/pages/[collection]/[slug].astro") ||
                 id.includes("/src/pages/[collection]/index.astro") ||
-                id.includes("/src/pages/book.astro")
+                id.includes("/src/pages/book.astro") ||
+                id.includes("/src/pages/admin/writer.astro")
               ) {
                 server.moduleGraph.invalidateModule(mod);
               }

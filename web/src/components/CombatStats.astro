@@ -31,25 +31,25 @@ function barWidth(raw?: string): number {
 
 {
   hasCombat && (
-    <section class="mb-8 rounded-2xl border border-line bg-panel/70 p-5">
-      <h2 class="text-xs uppercase tracking-[0.18em] text-dim">Боевая статистика</h2>
+    <section class="mb-8 codex-panel p-5">
+      <h2 class="rune-label text-dim">Боевая статистика</h2>
       {(abilityType || weapon || fightingStyle) && (
         <dl class="mt-4 grid gap-3 sm:grid-cols-2">
           {abilityType && (
             <div>
-              <dt class="text-xs uppercase tracking-[0.16em] text-dim">Тип способностей</dt>
+              <dt class="rune-label text-dim">Тип способностей</dt>
               <dd class="mt-1 text-mist">{abilityType}</dd>
             </div>
           )}
           {weapon && (
             <div>
-              <dt class="text-xs uppercase tracking-[0.16em] text-dim">Оружие</dt>
+              <dt class="rune-label text-dim">Оружие</dt>
               <dd class="mt-1 text-mist">{weapon}</dd>
             </div>
           )}
           {fightingStyle && (
             <div class="sm:col-span-2">
-              <dt class="text-xs uppercase tracking-[0.16em] text-dim">Боевой стиль</dt>
+              <dt class="rune-label text-dim">Боевой стиль</dt>
               <dd class="mt-1 text-mist">{fightingStyle}</dd>
             </div>
           )}
@@ -64,7 +64,7 @@ function barWidth(raw?: string): number {
                 <span class="font-display text-lg text-gold-soft">{stat.value}</span>
               </div>
               <div class="h-2 overflow-hidden rounded-full bg-ink/80">
-                <div class="h-full rounded-full bg-gold/80" style={`width:${barWidth(stat.value)}%`} />
+                <div class="stat-bar h-full rounded-full" style={`width:${barWidth(stat.value)}%`} />
               </div>
             </li>
           ))}
@@ -78,3 +78,19 @@ function barWidth(raw?: string): number {
     </section>
   )
 }
+
+<style>
+  /* Полоса силы наливается светом при открытии карточки. */
+  .stat-bar {
+    background: linear-gradient(90deg, #8a6a2c, var(--color-gold) 70%, var(--color-gold-soft));
+    box-shadow: 0 0 12px rgba(220, 176, 98, 0.45);
+    transform-origin: left center;
+    animation: stat-fill 1.1s var(--ease-spell) 0.2s both;
+  }
+
+  @keyframes stat-fill {
+    from {
+      transform: scaleX(0);
+    }
+  }
+</style>

@@ -7,6 +7,7 @@ import { sitePath } from "./paths";
 import { slugify } from "./slug";
 import { inferStoryWorld, type StoryWorld } from "./story-world";
 import { extractWikiLinks, type WikiLink } from "./wiki";
+import { applyStoryVisibility, storyVisible } from "./story";
 
 export const ENTITY_TYPES = [
   "character",
@@ -15,6 +16,8 @@ export const ENTITY_TYPES = [
   "rule",
   "event",
   "period",
+  "season",
+  "episode",
 ] as const;
 
 export type EntityType = (typeof ENTITY_TYPES)[number];
@@ -50,6 +53,16 @@ export const COLLECTIONS = {
     title: "Периоды",
     singular: "Период",
   },
+  seasons: {
+    type: "season" as const,
+    title: "Сезоны",
+    singular: "Сезон",
+  },
+  episodes: {
+    type: "episode" as const,
+    title: "Серии",
+    singular: "Серия",
+  },
 } as const;
 
 export type CollectionKey = keyof typeof COLLECTIONS;
@@ -61,6 +74,8 @@ export const TYPE_LABELS: Record<EntityType, string> = {
   rule: "Правило",
   event: "Событие",
   period: "Период",
+  season: "Сезон",
+  episode: "Серия",
 };
 
 const FOLDER_TYPE: Record<string, EntityType> = {
@@ -223,6 +238,10 @@ function bulletField(body: string, label: string): string | undefined {
   const match = body.match(new RegExp(`^[-*]\\s*${label}:\\s*(.+)$`, "im"));
   const value = match?.[1]?.trim();
   return value || undefined;
+}
+
+export function isStoryVisible(): boolean {
+  return storyVisible({ dev: Boolean(import.meta.env.DEV), showStory: process.env.PUBLIC_SHOW_STORY });
 }
 
 function hideDrafts(): boolean {
@@ -464,6 +483,12 @@ function buildIndex(): LoreIndex {
         epoch: pickFm(data, "эпоха", "epoch"),
         range: pickFm(data, "range"),
         participants: pickFm(data, "участники", "participants", "members"),
+        number: pickFm(data, "номер", "number"),
+        season: pickFm(data, "сезон", "season"),
+        hero: pickFm(data, "герой", "hero"),
+        epochs: pickFm(data, "эпохи", "epochs"),
+        logline: pickFm(data, "логлайн", "logline"),
+        events: pickFm(data, "события", "events"),
         allies: pickFm(data, "связи.друзья", "relations.friends") || bulletField(body, "Союзники") || bulletField(body, "Друзья"),
         enemies: pickFm(data, "связи.враги", "relations.enemies") || bulletField(body, "Враги"),
         family: pickFm(data, "связи.семья", "relations.family") || bulletField(body, "Семья/близкие") || bulletField(body, "Семья"),
@@ -555,10 +580,15 @@ function buildIndex(): LoreIndex {
       entity.extra.participants,
       entity.extra.eventPlace,
       entity.extra.period,
+      entity.extra.epoch,
+      entity.extra.season,
+      entity.extra.hero,
+      entity.extra.epochs,
+      entity.extra.events,
     ]
       .filter(Boolean)
       .flatMap((value) => String(value).split(/[,;]/))
-      .map((part) => part.replaceAll("[[", "").replaceAll("]]", "").trim())
+      .map((part) => part.replaceAll("[[", "").replaceAll("]]", "").split("|")[0].trim())
       .filter(Boolean);
 
     for (const name of metaNames) {
@@ -567,11 +597,17 @@ function buildIndex(): LoreIndex {
     }
   }
 
-  const entities = (hideDrafts() ? rawEntities.filter((entity) => entity.status === "published") : rawEntities).sort(
-    (a, b) => a.title.localeCompare(b.title, "ru"),
+  const published = hideDrafts() ? rawEntities.filter((entity) => entity.status === "published") : rawEntities;
+  // Сезоны и серии видны только в dev или при PUBLIC_SHOW_STORY=1 (решение автора).
+  const entities = applyStoryVisibility(published, [], isStoryVisible()).entities.sort((a, b) =>
+    a.title.localeCompare(b.title, "ru"),
   );
   const visible = new Set(entities.map((entity) => entity.id));
   const edges = allEdges.filter((edge) => visible.has(edge.source) && visible.has(edge.target));
+  const resolveVisible = (name: string) => {
+    const hit = resolve(name);
+    return hit && visible.has(hit.id) ? hit : undefined;
+  };
   const incoming = new Map<string, LoreEntity[]>();
   for (const [id, list] of incomingAll) {
     if (!visible.has(id)) continue;
@@ -581,14 +617,25 @@ function buildIndex(): LoreIndex {
     );
   }
 
-  return { entities, byId, resolve, incoming, edges };
+  return { entities, byId, resolve: resolveVisible, incoming, edges };
 }
 
 let cached: LoreIndex | null = null;
+let cachedAt = 0;
+// В dev индекс vault живёт 2 секунды: одна страница разбирает vault один раз,
+// а правки в Obsidian и админке видны при следующем обновлении страницы.
+const DEV_TTL_MS = 2000;
+
+/** Сбросить кэш: админка вызывает после записи в vault, чтобы следующий запрос видел новую заметку. */
+export function invalidateLore(): void {
+  cached = null;
+}
 
 export function getLore(): LoreIndex {
-  if (!cached || import.meta.env.DEV) {
+  const now = Date.now();
+  if (!cached || (import.meta.env.DEV && now - cachedAt > DEV_TTL_MS)) {
     cached = buildIndex();
+    cachedAt = now;
   }
   return cached;
 }

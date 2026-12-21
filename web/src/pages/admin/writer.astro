@@ -1,0 +1,1093 @@
+---
+import "../../styles/global.css";
+import { sitePath } from "../../lib/paths";
+---
+
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href={sitePath("/favicon.svg")} type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Manrope:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <title>Режим писателя — Админка канона</title>
+  </head>
+  <body class="writer-body">
+    <div id="writer-app" class="writer-app" data-base={sitePath("/")}>
+      <aside class="writer-nav" aria-label="Главы истории">
+        <div class="writer-nav__head">
+          <a class="writer-brand" href={sitePath("/admin")}>← Админка</a>
+          <h1 class="writer-nav__title">История</h1>
+          <p class="writer-nav__meta" id="writer-meta">Загрузка…</p>
+          <input
+            id="writer-filter"
+            class="writer-filter"
+            type="search"
+            placeholder="Найти главу…"
+            autocomplete="off"
+          />
+          <div class="writer-views" role="tablist" aria-label="Порядок глав">
+            <button type="button" class="writer-view" data-view="chronology" role="tab">По хронологии</button>
+            <button type="button" class="writer-view" data-view="story" role="tab">По рассказу</button>
+          </div>
+          <div id="writer-story-tools" class="writer-story-tools" hidden>
+            <input
+              id="writer-new-title"
+              class="writer-filter"
+              type="text"
+              placeholder="Название нового сезона или серии"
+              autocomplete="off"
+            />
+            <button type="button" id="writer-new-season" class="writer-add">+ Сезон</button>
+          </div>
+        </div>
+        <nav id="writer-chapters" class="writer-chapters"></nav>
+      </aside>
+
+      <section class="writer-stage" aria-live="polite">
+        <header class="writer-stage__bar">
+          <div>
+            <p class="writer-kicker" id="writer-kicker">Выберите главу</p>
+            <h2 class="writer-stage__title" id="writer-title">Режим писателя</h2>
+          </div>
+          <div class="writer-actions">
+            <a id="writer-encyc" class="writer-ghost" href={sitePath("/")} hidden>В энциклопедии</a>
+            <button type="button" id="writer-save" class="writer-save" disabled>Сохранить</button>
+          </div>
+        </header>
+        <p id="writer-status" class="writer-status">Слева — эпохи и события. В центре правите текст vault. Справа — открытые вопросы и битые ссылки.</p>
+        <textarea
+          id="writer-editor"
+          class="writer-editor"
+          spellcheck="true"
+          placeholder="Текст главы появится здесь…"
+          disabled
+        ></textarea>
+        <p class="writer-hint">Ctrl/Cmd+S — сохранить · ← → между главами · Esc — в оглавление</p>
+      </section>
+
+      <aside class="writer-side" aria-label="Нестыковки">
+        <div class="writer-side__head">
+          <h2>Нестыковки</h2>
+          <p id="writer-issue-count" class="writer-nav__meta">—</p>
+        </div>
+        <div id="writer-issues" class="writer-issues">
+          <p class="writer-empty">Выберите главу — покажем связанные открытые вопросы и битые [[ссылки]].</p>
+        </div>
+        <div class="writer-side__foot">
+          <button type="button" id="writer-open-all-issues" class="writer-ghost">Все открытые вопросы</button>
+        </div>
+      </aside>
+    </div>
+
+    <script>
+      import { episodeFileName, seasonFileName } from "../../lib/story";
+
+      const root = document.getElementById("writer-app");
+      const base = root?.dataset.base || "/";
+      const api = (path) => {
+        const prefix = base.endsWith("/") ? base.slice(0, -1) : base;
+        return `${prefix}${path}`;
+      };
+
+      const chaptersEl = document.getElementById("writer-chapters");
+      const filterEl = document.getElementById("writer-filter");
+      const metaEl = document.getElementById("writer-meta");
+      const titleEl = document.getElementById("writer-title");
+      const kickerEl = document.getElementById("writer-kicker");
+      const editorEl = document.getElementById("writer-editor");
+      const saveBtn = document.getElementById("writer-save");
+      const statusEl = document.getElementById("writer-status");
+      const issuesEl = document.getElementById("writer-issues");
+      const issueCountEl = document.getElementById("writer-issue-count");
+      const encycLink = document.getElementById("writer-encyc");
+      const openAllBtn = document.getElementById("writer-open-all-issues");
+      const storyToolsEl = document.getElementById("writer-story-tools");
+      const newTitleEl = document.getElementById("writer-new-title");
+      const newSeasonBtn = document.getElementById("writer-new-season");
+      const viewBtns = document.querySelectorAll(".writer-view");
+
+      const VIEW_KEY = "writer-view";
+      let view = "chronology";
+      try {
+        if (localStorage.getItem(VIEW_KEY) === "story") view = "story";
+      } catch {}
+
+      let outline = { chapters: [], issues: [], totals: { chapters: 0, openIssues: 0 } };
+      let flat = [];
+      let currentPath = "";
+      let dirty = false;
+      let issuesDocPath = "";
+
+      const escapeHtml = (value) =>
+        String(value)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+
+      const cleanSub = (value) => {
+        const text = String(value || "")
+          .replace(/\[\[[^\]]*\|([^\]]*)\]\]/g, "$1")
+          .replace(/\[\[([^\]]*)\]\]/g, "$1")
+          .replace(/\s+/g, " ")
+          .trim();
+        if (text.length <= 42) return text;
+        return `${text.slice(0, 40)}…`;
+      };
+
+      const setStatus = (text, kind = "") => {
+        if (!statusEl) return;
+        statusEl.textContent = text;
+        statusEl.dataset.kind = kind;
+      };
+
+      const markDirty = (value) => {
+        dirty = value;
+        if (saveBtn) saveBtn.disabled = !value || !currentPath;
+        if (dirty) setStatus("Есть несохранённые правки", "warn");
+      };
+
+      const flatten = (chapters) => {
+        const list = [];
+        for (const chapter of chapters) {
+          if (chapter.sourcePath) list.push(chapter);
+          for (const child of chapter.children || []) {
+            if (child.sourcePath) list.push(child);
+          }
+        }
+        return list;
+      };
+
+      const renderNav = (query = "") => {
+        if (!chaptersEl) return;
+        const q = query.trim().toLowerCase();
+        if (view === "story" && !outline.chapters.length) {
+          chaptersEl.innerHTML = `<p class="writer-empty">Сезонов пока нет. Впишите название и нажмите «+ Сезон».</p>`;
+          return;
+        }
+        chaptersEl.innerHTML = outline.chapters
+          .map((chapter) => {
+            const kids = (chapter.children || []).filter(
+              (child) => !q || child.title.toLowerCase().includes(q) || (child.excerpt || "").toLowerCase().includes(q),
+            );
+            const selfHit = !q || chapter.title.toLowerCase().includes(q) || (chapter.excerpt || "").toLowerCase().includes(q);
+            if (q && !selfHit && !kids.length) return "";
+            const childActive = kids.some((child) => child.sourcePath === currentPath);
+            const eraActive = chapter.sourcePath === currentPath;
+            const childHtml = kids
+              .map(
+                (child) => `
+              <button type="button" class="writer-leaf ${child.sourcePath === currentPath ? "is-active" : ""}" data-path="${escapeHtml(child.sourcePath)}">
+                <span class="writer-leaf__rail" aria-hidden="true"></span>
+                <span class="writer-leaf__text">${escapeHtml(child.title)}</span>
+              </button>`,
+              )
+              .join("");
+            return `
+            <div class="writer-group ${eraActive || childActive ? "is-open" : ""} ${eraActive ? "is-active" : ""}">
+              ${
+                chapter.sourcePath
+                  ? `<button type="button" class="writer-era ${eraActive ? "is-active" : ""}" data-path="${escapeHtml(chapter.sourcePath)}">
+                      <span class="writer-era__glow" aria-hidden="true"></span>
+                      <span class="writer-era__body">
+                        <span class="writer-era__label">${escapeHtml(chapter.title)}</span>
+                        ${chapter.subtitle ? `<span class="writer-era__sub">${escapeHtml(cleanSub(chapter.subtitle))}</span>` : ""}
+                      </span>
+                      ${kids.length ? `<span class="writer-era__count">${kids.length}</span>` : ""}
+                    </button>`
+                  : `<div class="writer-era writer-era--static">
+                      <span class="writer-era__body">
+                        <span class="writer-era__label">${escapeHtml(chapter.title)}</span>
+                        ${chapter.subtitle ? `<span class="writer-era__sub">${escapeHtml(cleanSub(chapter.subtitle))}</span>` : ""}
+                      </span>
+                    </div>`
+              }
+              ${childHtml ? `<div class="writer-leaves">${childHtml}</div>` : ""}
+              ${
+                chapter.kind === "season"
+                  ? `<button type="button" class="writer-add writer-add--episode" data-new-episode="${escapeHtml(chapter.sourcePath)}">+ Серия</button>`
+                  : ""
+              }
+            </div>`;
+          })
+          .join("");
+
+        for (const btn of chaptersEl.querySelectorAll("[data-path]")) {
+          btn.addEventListener("click", (event) => {
+            const target = event.currentTarget;
+            if (target instanceof HTMLElement) {
+              target.classList.remove("is-pressed");
+              void target.offsetWidth;
+              target.classList.add("is-pressed");
+              window.setTimeout(() => target.classList.remove("is-pressed"), 280);
+            }
+            openDoc(btn.getAttribute("data-path") || "");
+          });
+        }
+        for (const btn of chaptersEl.querySelectorAll("[data-new-episode]")) {
+          btn.addEventListener("click", () => {
+            const season = outline.chapters.find((chapter) => chapter.sourcePath === btn.getAttribute("data-new-episode"));
+            if (season) createEpisode(season);
+          });
+        }
+      };
+
+      const renderIssues = (issues) => {
+        if (!issuesEl || !issueCountEl) return;
+        issueCountEl.textContent = issues.length ? `${issues.length}` : "чисто";
+        if (!issues.length) {
+          issuesEl.innerHTML = `<p class="writer-empty">Для этой главы открытых нестыковок не видно.</p>`;
+          return;
+        }
+        issuesEl.innerHTML = issues
+          .map((issue) => {
+            const kind =
+              issue.kind === "broken-link"
+                ? "Битая ссылка"
+                : issue.kind === "mismatch"
+                  ? "Нестыковка"
+                  : issue.kind === "story"
+                    ? "Порядок рассказа"
+                    : "Открытый вопрос";
+            const jump = issue.sourcePath
+              ? `<button type="button" class="writer-issue__go" data-path="${escapeHtml(issue.sourcePath)}">Открыть источник</button>`
+              : "";
+            return `
+            <article class="writer-issue writer-issue--${escapeHtml(issue.kind)}">
+              <p class="writer-issue__kind">${kind}</p>
+              <h3>${escapeHtml(issue.title)}</h3>
+              <p>${escapeHtml(issue.detail)}</p>
+              ${jump}
+            </article>`;
+          })
+          .join("");
+        for (const btn of issuesEl.querySelectorAll("[data-path]")) {
+          btn.addEventListener("click", () => openDoc(btn.getAttribute("data-path") || ""));
+        }
+      };
+
+      const openDoc = async (sourcePath) => {
+        if (!sourcePath) return;
+        if (dirty && currentPath && currentPath !== sourcePath) {
+          const ok = confirm("Есть несохранённые правки. Перейти без сохранения?");
+          if (!ok) return;
+        }
+        setStatus("Открываю…");
+        try {
+          const res = await fetch(api(`/api/admin/writer-doc?path=${encodeURIComponent(sourcePath)}`));
+          const doc = await res.json();
+          if (!res.ok) throw new Error(doc.error || "Не удалось открыть");
+          currentPath = doc.sourcePath;
+          if (titleEl) titleEl.textContent = doc.title;
+          if (kickerEl) kickerEl.textContent = doc.typeLabel || doc.type;
+          if (editorEl) {
+            editorEl.value = doc.body;
+            editorEl.disabled = false;
+            editorEl.focus({ preventScroll: true });
+          }
+          if (encycLink) {
+            if (doc.href) {
+              encycLink.hidden = false;
+              encycLink.href = doc.href;
+            } else {
+              encycLink.hidden = true;
+            }
+          }
+          markDirty(false);
+          setStatus(`Редактируете: ${doc.sourcePath}`);
+          renderNav(filterEl?.value || "");
+          const storyIssues = view === "story"
+            ? (outline.issues || []).filter((issue) => issue.sourcePath === doc.sourcePath)
+            : [];
+          renderIssues([...(doc.issues || []), ...storyIssues]);
+          history.replaceState({}, "", `?path=${encodeURIComponent(doc.sourcePath)}`);
+          const active =
+            chaptersEl?.querySelector(".writer-leaf.is-active") ||
+            chaptersEl?.querySelector(".writer-era.is-active");
+          active?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        } catch (error) {
+          setStatus(error instanceof Error ? error.message : "Ошибка", "error");
+        }
+      };
+
+      const saveDoc = async () => {
+        if (!currentPath || !editorEl || !dirty) return;
+        saveBtn.disabled = true;
+        setStatus("Сохраняю…");
+        try {
+          const res = await fetch(api("/api/admin/save-body"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sourcePath: currentPath, body: editorEl.value }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Ошибка сохранения");
+          markDirty(false);
+          setStatus("Сохранено в vault", "ok");
+          const refreshed = await fetch(api(`/api/admin/writer-doc?path=${encodeURIComponent(currentPath)}`));
+          const doc = await refreshed.json();
+          if (refreshed.ok) renderIssues(doc.issues || []);
+        } catch (error) {
+          setStatus(error instanceof Error ? error.message : "Ошибка", "error");
+          saveBtn.disabled = false;
+        }
+      };
+
+      const moveChapter = (delta) => {
+        if (!flat.length || !currentPath) return;
+        const index = flat.findIndex((item) => item.sourcePath === currentPath);
+        const next = flat[index + delta];
+        if (next) openDoc(next.sourcePath);
+      };
+
+      const createNote = async (payload) => {
+        setStatus("Создаю заметку…");
+        try {
+          const res = await fetch(api("/api/admin/create"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Не удалось создать");
+          if (newTitleEl) newTitleEl.value = "";
+          await boot(data.path);
+        } catch (error) {
+          setStatus(error instanceof Error ? error.message : "Ошибка", "error");
+        }
+      };
+
+      const newTitle = () => {
+        const title = (newTitleEl?.value || "").trim();
+        if (!title) {
+          setStatus("Сначала впишите название", "warn");
+          newTitleEl?.focus();
+        }
+        return title;
+      };
+
+      const createSeason = () => {
+        const title = newTitle();
+        if (!title) return;
+        const numbers = outline.chapters
+          .filter((chapter) => chapter.kind === "season" && typeof chapter.storyNumber === "number")
+          .map((chapter) => chapter.storyNumber);
+        const number = numbers.length ? Math.floor(Math.max(...numbers)) + 1 : 1;
+        createNote({ type: "season", title: seasonFileName(number, title), fields: { number } });
+      };
+
+      const createEpisode = (season) => {
+        const title = newTitle();
+        if (!title) return;
+        if (typeof season.storyNumber !== "number") {
+          setStatus("У сезона нет номера: впишите «номер» в его заметку", "warn");
+          return;
+        }
+        const number = season.nextEpisode || 1;
+        createNote({
+          type: "episode",
+          title: episodeFileName(season.storyNumber, number, title),
+          fields: { season: season.noteName, number },
+        });
+      };
+
+      const syncViewButtons = () => {
+        for (const btn of viewBtns) {
+          const on = btn.getAttribute("data-view") === view;
+          btn.classList.toggle("is-active", on);
+          btn.setAttribute("aria-selected", on ? "true" : "false");
+        }
+        if (storyToolsEl) storyToolsEl.hidden = view !== "story";
+      };
+
+      const boot = async (openPath) => {
+        syncViewButtons();
+        try {
+          const res = await fetch(api(view === "story" ? "/api/admin/writer?view=story" : "/api/admin/writer"));
+          if (!res.ok) throw new Error("Админка доступна только при npm run dev");
+          outline = await res.json();
+          flat = flatten(outline.chapters);
+          issuesDocPath =
+            outline.chapters.find((chapter) => chapter.kind === "rule" && chapter.title.includes("Открытые"))
+              ?.sourcePath || "";
+          if (metaEl) {
+            metaEl.textContent = `${outline.totals.chapters} глав · ${outline.totals.openIssues} открытых вопросов`;
+          }
+          renderNav();
+          const params = new URLSearchParams(window.location.search);
+          const start = (typeof openPath === "string" && openPath) || params.get("path") || flat[0]?.sourcePath;
+          if (start) await openDoc(start);
+          else if (view === "story") {
+            setStatus("Сезонов пока нет");
+            renderIssues(outline.issues || []);
+          } else setStatus("Нет глав для открытия");
+        } catch (error) {
+          setStatus(error instanceof Error ? error.message : "Ошибка загрузки", "error");
+        }
+      };
+
+      filterEl?.addEventListener("input", () => renderNav(filterEl.value));
+      newSeasonBtn?.addEventListener("click", createSeason);
+      for (const btn of viewBtns) {
+        btn.addEventListener("click", () => {
+          const next = btn.getAttribute("data-view") === "story" ? "story" : "chronology";
+          if (next === view) return;
+          if (dirty && !confirm("Есть несохранённые правки. Переключить без сохранения?")) return;
+          view = next;
+          try {
+            localStorage.setItem(VIEW_KEY, view);
+          } catch {}
+          boot(currentPath);
+        });
+      }
+      editorEl?.addEventListener("input", () => markDirty(true));
+      saveBtn?.addEventListener("click", saveDoc);
+      openAllBtn?.addEventListener("click", () => {
+        if (issuesDocPath) openDoc(issuesDocPath);
+      });
+
+      window.addEventListener("keydown", (event) => {
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+          event.preventDefault();
+          saveDoc();
+        }
+        if (event.key === "ArrowLeft" && (event.altKey || event.metaKey)) {
+          event.preventDefault();
+          moveChapter(-1);
+        }
+        if (event.key === "ArrowRight" && (event.altKey || event.metaKey)) {
+          event.preventDefault();
+          moveChapter(1);
+        }
+      });
+
+      window.addEventListener("beforeunload", (event) => {
+        if (!dirty) return;
+        event.preventDefault();
+        event.returnValue = "";
+      });
+
+      boot();
+    </script>
+
+    <style is:global>
+      .writer-body {
+        margin: 0;
+        min-height: 100vh;
+        color: var(--color-mist);
+        background:
+          radial-gradient(900px 480px at 0% 0%, rgba(212, 176, 96, 0.08), transparent 55%),
+          radial-gradient(800px 500px at 100% 10%, rgba(142, 184, 212, 0.08), transparent 50%),
+          var(--color-void);
+        font-family: var(--font-sans);
+      }
+
+      .writer-app {
+        display: grid;
+        grid-template-columns: minmax(17rem, 20rem) minmax(0, 1fr) minmax(15rem, 18rem);
+        height: 100vh;
+        overflow: hidden;
+      }
+
+      .writer-nav,
+      .writer-side {
+        display: flex;
+        flex-direction: column;
+        border-color: var(--color-line);
+        background: rgba(12, 15, 22, 0.94);
+        backdrop-filter: blur(14px);
+      }
+
+      .writer-nav {
+        border-right: 1px solid var(--color-line);
+      }
+
+      .writer-side {
+        border-left: 1px solid var(--color-line);
+      }
+
+      .writer-nav__head,
+      .writer-side__head,
+      .writer-side__foot {
+        padding: 1rem 1rem 0.85rem;
+      }
+
+      .writer-brand {
+        display: inline-block;
+        margin-bottom: 0.75rem;
+        font-size: 0.8rem;
+        color: var(--color-gold);
+        text-decoration: none;
+      }
+
+      .writer-brand:hover {
+        color: var(--color-gold-soft);
+      }
+
+      .writer-nav__title,
+      .writer-side__head h2 {
+        margin: 0;
+        font-family: var(--font-display);
+        font-size: 1.7rem;
+        color: var(--color-gold-soft);
+      }
+
+      .writer-nav__meta {
+        margin: 0.35rem 0 0.8rem;
+        font-size: 0.75rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--color-dim);
+      }
+
+      .writer-views {
+        display: flex;
+        gap: 0.35rem;
+        margin-top: 0.75rem;
+      }
+
+      .writer-view,
+      .writer-add {
+        flex: 1;
+        border-radius: 0.7rem;
+        border: 1px solid rgba(212, 176, 96, 0.22);
+        background: transparent;
+        color: var(--color-dim);
+        padding: 0.45rem 0.6rem;
+        font: inherit;
+        font-size: 0.85rem;
+        cursor: pointer;
+      }
+
+      .writer-view.is-active,
+      .writer-view:hover,
+      .writer-add:hover {
+        color: var(--color-gold-soft);
+        border-color: rgba(212, 176, 96, 0.5);
+      }
+
+      .writer-story-tools {
+        display: grid;
+        gap: 0.4rem;
+        margin-top: 0.6rem;
+      }
+
+      .writer-story-tools[hidden] {
+        display: none;
+      }
+
+      .writer-add--episode {
+        display: block;
+        width: calc(100% - 1.5rem);
+        margin: 0.3rem 0 0.6rem 1.5rem;
+        flex: none;
+      }
+
+      .writer-filter {
+        width: 100%;
+        box-sizing: border-box;
+        border-radius: 0.9rem;
+        border: 1px solid rgba(212, 176, 96, 0.22);
+        background: rgba(8, 10, 14, 0.95);
+        color: var(--color-mist);
+        padding: 0.72rem 0.9rem;
+        outline: none;
+      }
+
+      .writer-filter:focus {
+        border-color: rgba(212, 176, 96, 0.5);
+        box-shadow: 0 0 0 3px rgba(212, 176, 96, 0.16);
+      }
+
+      .writer-chapters,
+      .writer-issues {
+        flex: 1;
+        overflow: auto;
+        padding: 0.55rem 0.75rem 1.5rem;
+        scroll-behavior: smooth;
+      }
+
+      .writer-chapters {
+        display: flex;
+        flex-direction: column;
+        gap: 0.55rem;
+      }
+
+      .writer-group {
+        display: grid;
+        gap: 0.35rem;
+      }
+
+      .writer-era,
+      .writer-leaf {
+        position: relative;
+        width: 100%;
+        box-sizing: border-box;
+        text-align: left;
+        cursor: pointer;
+        font: inherit;
+        appearance: none;
+        -webkit-appearance: none;
+        -webkit-tap-highlight-color: transparent;
+        color: var(--color-mist);
+        overflow: hidden;
+        isolation: isolate;
+        transition:
+          background 160ms ease,
+          border-color 160ms ease,
+          color 160ms ease,
+          transform 120ms ease,
+          box-shadow 160ms ease,
+          filter 160ms ease;
+      }
+
+      .writer-era {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        min-height: 3.4rem;
+        border-radius: 1rem;
+        padding: 0.8rem 0.85rem 0.8rem 1rem;
+        border: 1px solid rgba(90, 78, 52, 0.55);
+        background:
+          linear-gradient(165deg, rgba(48, 42, 30, 0.72), rgba(20, 24, 32, 0.92) 55%);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 230, 180, 0.07),
+          0 6px 16px rgba(0, 0, 0, 0.28);
+      }
+
+      .writer-era::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0.55rem;
+        bottom: 0.55rem;
+        width: 3px;
+        border-radius: 999px;
+        background: rgba(212, 176, 96, 0.35);
+        transition: background 160ms ease, box-shadow 160ms ease, height 160ms ease;
+      }
+
+      .writer-era__glow {
+        display: none;
+      }
+
+      .writer-era__body {
+        display: grid;
+        gap: 0.2rem;
+        min-width: 0;
+        flex: 1;
+      }
+
+      .writer-era__count {
+        flex: none;
+        min-width: 1.55rem;
+        height: 1.55rem;
+        display: inline-grid;
+        place-items: center;
+        border-radius: 999px;
+        border: 1px solid rgba(212, 176, 96, 0.4);
+        background: rgba(212, 176, 96, 0.12);
+        color: var(--color-gold-soft);
+        font-size: 0.72rem;
+        font-weight: 700;
+      }
+
+      .writer-era--static {
+        cursor: default;
+        opacity: 0.85;
+      }
+
+      .writer-era:hover {
+        transform: translateY(-1px);
+        border-color: rgba(212, 176, 96, 0.62);
+        background:
+          linear-gradient(165deg, rgba(68, 56, 34, 0.85), rgba(24, 28, 36, 0.95) 55%);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 230, 180, 0.12),
+          0 10px 24px rgba(0, 0, 0, 0.35);
+        filter: brightness(1.05);
+      }
+
+      .writer-era:hover::before,
+      .writer-era.is-active::before,
+      .writer-group.is-active > .writer-era::before {
+        background: var(--color-gold);
+        box-shadow: 0 0 14px rgba(212, 176, 96, 0.55);
+      }
+
+      .writer-era:active,
+      .writer-era.is-pressed {
+        transform: translateY(1px) scale(0.985);
+        border-color: rgba(212, 176, 96, 0.75);
+        box-shadow:
+          inset 0 2px 10px rgba(0, 0, 0, 0.45),
+          0 0 0 1px rgba(212, 176, 96, 0.2);
+        filter: brightness(1.08);
+      }
+
+      .writer-era:focus-visible,
+      .writer-leaf:focus-visible {
+        outline: none;
+        border-color: rgba(212, 176, 96, 0.8);
+        box-shadow: 0 0 0 3px rgba(212, 176, 96, 0.22);
+      }
+
+      .writer-era.is-active,
+      .writer-group.is-active > .writer-era {
+        border-color: rgba(212, 176, 96, 0.72);
+        background:
+          linear-gradient(135deg, rgba(212, 176, 96, 0.28), rgba(34, 30, 22, 0.95) 40%, rgba(18, 22, 30, 0.98));
+        color: var(--color-gold-soft);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 236, 190, 0.16),
+          0 0 0 1px rgba(212, 176, 96, 0.18),
+          0 12px 28px rgba(0, 0, 0, 0.34);
+      }
+
+      .writer-era__label {
+        font-family: var(--font-display);
+        font-size: 1.05rem;
+        line-height: 1.25;
+        letter-spacing: 0.01em;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+
+      .writer-era__sub {
+        font-size: 0.66rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: rgba(170, 180, 196, 0.72);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .writer-era.is-active .writer-era__sub,
+      .writer-group.is-active > .writer-era .writer-era__sub {
+        color: rgba(232, 208, 150, 0.8);
+      }
+
+      .writer-leaves {
+        display: grid;
+        gap: 0.28rem;
+        margin: 0 0 0.1rem;
+        padding: 0 0 0 0.7rem;
+      }
+
+      .writer-leaf {
+        display: grid;
+        grid-template-columns: 0.35rem minmax(0, 1fr);
+        align-items: center;
+        gap: 0.6rem;
+        min-height: 2.7rem;
+        border-radius: 0.85rem;
+        padding: 0.6rem 0.75rem 0.6rem 0.6rem;
+        border: 1px solid rgba(55, 64, 82, 0.9);
+        background: rgba(16, 20, 28, 0.92);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+        font-size: 0.9rem;
+        line-height: 1.35;
+        color: rgba(220, 228, 238, 0.92);
+      }
+
+      .writer-leaf__rail {
+        width: 0.3rem;
+        align-self: stretch;
+        min-height: 1.15rem;
+        border-radius: 999px;
+        background: rgba(212, 176, 96, 0.32);
+        transition: background 140ms ease, box-shadow 140ms ease;
+      }
+
+      .writer-leaf__text {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+
+      .writer-leaf:hover {
+        transform: translateY(-1px);
+        color: var(--color-gold-soft);
+        border-color: rgba(212, 176, 96, 0.45);
+        background: rgba(40, 36, 28, 0.88);
+        box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
+      }
+
+      .writer-leaf:hover .writer-leaf__rail,
+      .writer-leaf.is-active .writer-leaf__rail {
+        background: var(--color-gold);
+        box-shadow: 0 0 10px rgba(212, 176, 96, 0.45);
+      }
+
+      .writer-leaf:active,
+      .writer-leaf.is-pressed {
+        transform: translateY(1px) scale(0.985);
+        border-color: rgba(212, 176, 96, 0.7);
+        box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.4);
+      }
+
+      .writer-leaf.is-active {
+        color: var(--color-gold-soft);
+        border-color: rgba(212, 176, 96, 0.62);
+        background:
+          linear-gradient(90deg, rgba(212, 176, 96, 0.22), rgba(22, 26, 34, 0.95));
+        box-shadow:
+          inset 0 1px 0 rgba(255, 236, 190, 0.1),
+          0 0 0 1px rgba(212, 176, 96, 0.12);
+      }
+
+      .writer-era.is-pressed::after,
+      .writer-leaf.is-pressed::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(circle at center, rgba(212, 176, 96, 0.28), transparent 65%);
+        animation: writer-press 280ms ease-out;
+        pointer-events: none;
+      }
+
+      .writer-stage {
+        display: grid;
+        grid-template-rows: auto auto 1fr auto;
+        min-width: 0;
+        padding: 1rem 1.25rem 0.85rem;
+      }
+
+      .writer-stage__bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 0.85rem;
+      }
+
+      .writer-kicker {
+        margin: 0;
+        font-size: 0.7rem;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--color-gold);
+      }
+
+      .writer-stage__title {
+        margin: 0.25rem 0 0;
+        font-family: var(--font-display);
+        font-size: clamp(1.8rem, 3vw, 2.6rem);
+        color: var(--color-gold-soft);
+      }
+
+      .writer-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.55rem;
+      }
+
+      .writer-save,
+      .writer-ghost,
+      .writer-issue__go {
+        border-radius: 999px;
+        border: 1px solid var(--color-line);
+        padding: 0.55rem 0.95rem;
+        font-size: 0.85rem;
+        cursor: pointer;
+        transition:
+          border-color 160ms ease,
+          background 160ms ease,
+          color 160ms ease,
+          opacity 160ms ease,
+          transform 120ms ease;
+      }
+
+      .writer-save {
+        border-color: rgba(212, 176, 96, 0.55);
+        background: rgba(212, 176, 96, 0.16);
+        color: var(--color-gold-soft);
+      }
+
+      .writer-save:hover:not(:disabled) {
+        background: rgba(212, 176, 96, 0.28);
+      }
+
+      .writer-save:active:not(:disabled) {
+        transform: translateY(1px) scale(0.98);
+      }
+
+      .writer-save:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+
+      .writer-ghost,
+      .writer-issue__go {
+        background: transparent;
+        color: var(--color-mist);
+        text-decoration: none;
+      }
+
+      .writer-ghost:hover,
+      .writer-issue__go:hover {
+        border-color: rgba(212, 176, 96, 0.45);
+        color: var(--color-gold-soft);
+      }
+
+      .writer-status {
+        margin: 0.7rem 0 0.85rem;
+        min-height: 1.3rem;
+        font-size: 0.85rem;
+        color: var(--color-dim);
+      }
+
+      .writer-status[data-kind="ok"] {
+        color: #9dba8b;
+      }
+
+      .writer-status[data-kind="warn"] {
+        color: var(--color-gold);
+      }
+
+      .writer-status[data-kind="error"] {
+        color: var(--color-ember);
+      }
+
+      .writer-editor {
+        width: 100%;
+        height: 100%;
+        min-height: 0;
+        resize: none;
+        border-radius: 1.1rem;
+        border: 1px solid var(--color-line);
+        background: rgba(10, 13, 18, 0.88);
+        color: var(--color-mist);
+        padding: 1.1rem 1.2rem;
+        line-height: 1.7;
+        font-size: 1rem;
+        font-family: var(--font-sans);
+        outline: none;
+        transition:
+          border-color 180ms ease,
+          box-shadow 180ms ease;
+      }
+
+      .writer-editor:focus {
+        border-color: rgba(212, 176, 96, 0.45);
+        box-shadow: 0 0 0 3px rgba(212, 176, 96, 0.12);
+      }
+
+      .writer-hint {
+        margin: 0.55rem 0 0;
+        font-size: 0.75rem;
+        color: var(--color-dim);
+      }
+
+      .writer-empty {
+        margin: 0;
+        color: var(--color-dim);
+        font-size: 0.9rem;
+        line-height: 1.5;
+      }
+
+      .writer-issue {
+        border-radius: 0.95rem;
+        border: 1px solid var(--color-line);
+        background: rgba(23, 29, 40, 0.75);
+        padding: 0.85rem 0.9rem;
+        margin-bottom: 0.65rem;
+        animation: writer-rise 280ms ease both;
+      }
+
+      .writer-issue h3 {
+        margin: 0.2rem 0 0.45rem;
+        font-family: var(--font-display);
+        font-size: 1.15rem;
+        color: var(--color-gold-soft);
+      }
+
+      .writer-issue p {
+        margin: 0;
+        font-size: 0.86rem;
+        line-height: 1.5;
+        color: var(--color-mist);
+      }
+
+      .writer-issue__kind {
+        font-size: 0.68rem !important;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--color-dim) !important;
+      }
+
+      .writer-issue--broken-link {
+        border-color: rgba(196, 92, 74, 0.45);
+      }
+
+      .writer-issue--mismatch {
+        border-color: rgba(212, 176, 96, 0.35);
+      }
+
+      .writer-issue__go {
+        margin-top: 0.7rem;
+      }
+
+      @keyframes writer-rise {
+        from {
+          opacity: 0;
+          transform: translateY(6px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @keyframes writer-press {
+        from {
+          opacity: 0.9;
+          transform: scale(0.6);
+        }
+        to {
+          opacity: 0;
+          transform: scale(1.15);
+        }
+      }
+
+      @media (max-width: 1100px) {
+        .writer-app {
+          grid-template-columns: 16rem minmax(0, 1fr);
+        }
+        .writer-side {
+          display: none;
+        }
+      }
+
+      @media (max-width: 820px) {
+        .writer-app {
+          grid-template-columns: 1fr;
+          height: auto;
+          min-height: 100vh;
+        }
+        .writer-nav {
+          max-height: 42vh;
+          border-right: 0;
+          border-bottom: 1px solid var(--color-line);
+        }
+        .writer-stage {
+          min-height: 60vh;
+        }
+        .writer-editor {
+          min-height: 24rem;
+        }
+      }
+    </style>
+  </body>
+</html>
