@@ -1,69 +1,145 @@
 ---
 import Layout from "../components/Layout.astro";
-import StoryChip from "../components/StoryChip.astro";
 import { getChronology } from "../lib/chronology";
 import { sitePath } from "../lib/paths";
+import { STORIES, type StoryWorld } from "../lib/story-world";
 
 const { eras, unplaced } = getChronology();
+
+// Порядок нитей: Вселенная посередине, потому что она связывает обе планеты.
+const LANES: StoryWorld[] = ["titania", "universe", "earth"];
+
+function numeral(epoch: string | undefined, title: string): string {
+  const fromField = (epoch ?? "").trim();
+  if (fromField) return fromField;
+  const match = title.match(/Эпоха\s+([IVXLC]+(?:\.\d+)?)/);
+  return match?.[1] ?? "";
+}
+
+function plain(text: string): string {
+  return text
+    .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, "$2")
+    .replace(/\[\[([^\]]+)\]\]/g, "$1")
+    .replace(/[*_`>#]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// Короткое описание берём из раздела «Краткое описание эпохи», а не из начала заметки со списками.
+function summary(body: string, fallback: string): string {
+  const block = body.match(/## Краткое описание эпохи\s*\n([\s\S]*?)(?=\n## |$)/)?.[1] ?? "";
+  const text = plain(block.split(/\n\s*\n/)[0] ?? "");
+  return text || (fallback.startsWith("-") ? "" : fallback);
+}
+
+// Земная линия Артура не нумерована: ставим её на нить Земли и подписываем веком.
+function laneOf(title: string, story: StoryWorld): StoryWorld {
+  return title.startsWith("Земная линия") ? "earth" : story;
+}
+
+const rows = eras.map((era) => {
+  const byLane = new Map<StoryWorld, typeof era.events>();
+  for (const lane of LANES) byLane.set(lane, []);
+  for (const item of era.events) byLane.get(item.entity.story)?.push(item);
+  const shortTitle = era.period.title.replace(/^Эпоха\s+[IVXLC.\d]+\s+—\s+/, "").replace(/^Земная линия\s+—\s+/, "");
+  const isSideLine = era.period.title.startsWith("Земная линия");
+  return {
+    era,
+    home: laneOf(era.period.title, era.period.story),
+    mark: numeral(era.period.extra.epoch, era.period.title) || (isSideLine ? "IX в." : "·"),
+    small: isSideLine,
+    text: summary(era.period.body, era.period.excerpt ?? ""),
+    shortTitle,
+    byLane,
+    total: era.events.length,
+  };
+});
+
+const laneCounts = Object.fromEntries(
+  LANES.map((lane) => [lane, rows.filter((row) => row.home === lane || (row.byLane.get(lane)?.length ?? 0) > 0).length]),
+) as Record<StoryWorld, number>;
 ---
 
 <Layout
   title="Хронология"
-  description="События канона Universe War History по эпохам, в сюжетном порядке."
+  description="Эпохи канона Universe War History тремя параллельными нитями: Титания, Вселенная и Земля."
 >
   <h1 class="mt-3 font-display text-5xl text-gold-soft">Хронология</h1>
   <p class="mt-4 max-w-2xl text-dim">
-    Эпохи идут по порядку. Внутри эпохи события стоят так, как записаны в карточке периода. Так можно последовательно проверить, что где и когда происходит.
+    Три нити идут параллельно: Титания, Вселенная и Земля. Номер эпохи показывает порядок рассказа, а не возраст мира, поэтому
+    соседние эпохи могут происходить одновременно на разных планетах. Каждая эпоха стоит на нити своего мира, а её события лежат
+    бусинами на тех нитях, где они происходят.
   </p>
 
-  <ol class="mt-10 space-y-10">
-    {
-      eras.map((era, eraIndex) => (
-        <li class="codex-panel p-6">
-          <div class="flex flex-wrap items-baseline justify-between gap-3">
-            <a href={era.period.href} class="font-display text-3xl text-gold-soft hover:text-gold">
-              {eraIndex + 1}. {era.period.title}
+  <section class="loom mt-10" data-focus="all" aria-label="Эпохи по мирам">
+    <div class="loom-head" role="toolbar" aria-label="Выделить нить">
+      <span class="loom-head-rail" aria-hidden="true"></span>
+      {
+        LANES.map((lane) => (
+          <button type="button" class:list={["thread-toggle", `world-${lane}`]} data-lane={lane} aria-pressed="false">
+            <span class="thread-dot" aria-hidden="true"></span>
+            <span class="font-display text-xl">{STORIES[lane].title}</span>
+            <span class="thread-count">{laneCounts[lane]} эп.</span>
+          </button>
+        ))
+      }
+    </div>
+
+    <ol class="loom-body">
+      {
+        rows.map((row) => (
+          <li class="loom-row" data-home={row.home}>
+            <a href={row.era.period.href} class:list={["loom-mark font-display", { "is-small": row.small }]} aria-hidden="true" tabindex="-1">
+              {row.mark}
             </a>
-            {era.period.extra.range && <span class="rune-label text-dim">{era.period.extra.range}</span>}
-          </div>
-          {era.period.excerpt && <p class="mt-3 max-w-3xl text-sm leading-6 text-mist">{era.period.excerpt}</p>}
-          {era.events.length ? (
-            <ol class="mt-5 space-y-3">
-              {era.events.map((item, index) => (
-                <li class="flex gap-3 codex-row p-4">
-                  <span class="mt-0.5 w-8 shrink-0 text-sm text-gold">{index + 1}</span>
-                  <div>
-                    <div class="flex flex-wrap items-center gap-2">
-                      <a class="text-lg text-gold-soft hover:text-gold" href={item.entity.href}>
-                        {item.entity.title}
+            {LANES.map((lane) => {
+              const events = row.byLane.get(lane) ?? [];
+              const isHome = row.home === lane;
+              return (
+                <div
+                  class:list={["lane-cell", `world-${lane}`, { "is-home": isHome, "is-empty": !isHome && !events.length }]}
+                  data-lane={lane}
+                >
+                  {isHome && (
+                    <div class="epoch-knot">
+                      <a href={row.era.period.href} class="epoch-title font-display">
+                        {!row.small && <span class="sr-only">Эпоха {row.mark}: </span>}
+                        {row.shortTitle}
                       </a>
-                      <StoryChip world={item.entity.story} compact />
+                      {row.text && <p class="epoch-excerpt">{row.text}</p>}
+                      {!row.total && <p class="epoch-note">Событий пока нет, только рамка эпохи.</p>}
                     </div>
-                    <div class="mt-1 text-sm text-dim">
-                      {[item.entity.extra.eventPlace, item.entity.extra.eventDate].filter(Boolean).join(" · ")}
-                    </div>
-                    {item.entity.excerpt && <p class="mt-2 text-sm leading-6 text-mist">{item.entity.excerpt}</p>}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p class="mt-4 text-sm text-dim">Отдельных событий в этой эпохе пока нет — только рамка периода.</p>
-          )}
-        </li>
-      ))
-    }
-  </ol>
+                  )}
+                  {events.length > 0 && (
+                    <ol class="beads">
+                      {events.map((item) => (
+                        <li class="bead">
+                          <a href={item.entity.href}>{item.entity.title}</a>
+                          {item.entity.extra.eventPlace && plain(item.entity.extra.eventPlace) !== STORIES[lane].title && (
+                            <span class="bead-place">{plain(item.entity.extra.eventPlace)}</span>
+                          )}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
+              );
+            })}
+          </li>
+        ))
+      }
+    </ol>
+  </section>
 
   {
     unplaced.length > 0 && (
-      <section class="mt-12">
+      <section class="mt-14">
         <h2 class="font-display text-3xl text-gold-soft">Без эпохи</h2>
-        <p class="mt-2 text-sm text-dim">События, у которых ещё не указан период.</p>
-        <ul class="mt-4 space-y-2">
+        <p class="mt-2 text-sm text-dim">У этих событий ещё не указан период.</p>
+        <ul class="mt-4 flex flex-wrap gap-2">
           {unplaced.map((event) => (
             <li>
-              <a class="text-gold hover:text-gold-soft" href={event.href}>
+              <a class:list={["world-chip px-2.5 py-0.5", `world-${event.story}`]} href={event.href}>
                 {event.title}
               </a>
             </li>
@@ -74,7 +150,317 @@ const { eras, unplaced } = getChronology();
   }
 
   <p class="mt-10 text-sm text-dim">
-    Каталоги: <a class="text-gold hover:text-gold-soft" href={sitePath("/events")}>события</a>
-    и <a class="text-gold hover:text-gold-soft" href={sitePath("/periods")}>периоды</a> — тоже в порядке эпох.
+    Списком: <a class="text-gold hover:text-gold-soft" href={sitePath("/events")}>все события</a>
+    и <a class="text-gold hover:text-gold-soft" href={sitePath("/periods")}>все эпохи</a>.
   </p>
 </Layout>
+
+<script>
+  const loom = document.querySelector<HTMLElement>(".loom");
+  const toggles = Array.from(document.querySelectorAll<HTMLButtonElement>(".thread-toggle"));
+  toggles.forEach((button) => {
+    button.addEventListener("click", () => {
+      if (!loom) return;
+      const lane = button.dataset.lane ?? "all";
+      const next = loom.dataset.focus === lane ? "all" : lane;
+      loom.dataset.focus = next;
+      toggles.forEach((other) => other.setAttribute("aria-pressed", String(other.dataset.lane === next)));
+    });
+  });
+</script>
+
+<style>
+  .loom {
+    --rail: 4.25rem;
+    --thread-x: 0.95rem;
+    position: relative;
+  }
+
+  .loom-head,
+  .loom-row {
+    display: grid;
+    grid-template-columns: var(--rail) repeat(3, minmax(0, 1fr));
+    column-gap: 1.25rem;
+  }
+
+  /* Шапка нитей держится под шапкой сайта, пока листаешь эпохи. */
+  .loom-head {
+    position: sticky;
+    top: 3.6rem;
+    z-index: 20;
+    padding: 0.75rem 0;
+    background: linear-gradient(180deg, var(--color-void) 70%, transparent);
+  }
+
+  .thread-toggle {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    padding: 0.35rem 0.75rem 0.35rem calc(var(--thread-x) - 0.3rem);
+    border-radius: 0.375rem;
+    border: 1px solid transparent;
+    color: var(--world);
+    text-align: left;
+    cursor: pointer;
+    transition:
+      border-color 0.25s ease,
+      background-color 0.25s ease;
+  }
+
+  .thread-toggle:hover,
+  .thread-toggle[aria-pressed="true"] {
+    border-color: color-mix(in oklab, var(--world) 45%, transparent);
+    background: color-mix(in oklab, var(--world) 9%, transparent);
+  }
+
+  .thread-toggle:focus-visible {
+    outline: 2px solid var(--world);
+    outline-offset: 2px;
+  }
+
+  .thread-dot {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: var(--world);
+    box-shadow: 0 0 10px var(--world);
+    align-self: center;
+  }
+
+  .thread-count {
+    font-family: var(--font-sans);
+    font-size: 0.85rem;
+    color: var(--color-dim);
+  }
+
+  .loom-body {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Нить: тонкая светящаяся линия, которая идёт сквозь все эпохи без разрывов. */
+  .lane-cell {
+    position: relative;
+    padding: 1.4rem 0 1.4rem calc(var(--thread-x) + 1.1rem);
+    min-height: 4.5rem;
+    transition: opacity 0.3s ease;
+  }
+
+  .lane-cell::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--thread-x);
+    width: 2px;
+    background: var(--world);
+    opacity: 0.55;
+    box-shadow: 0 0 12px color-mix(in oklab, var(--world) 60%, transparent);
+  }
+
+  .lane-cell.is-empty::before {
+    opacity: 0.22;
+    box-shadow: none;
+  }
+
+  /* Граница между эпохами: едва заметная поперечная нить через весь станок. */
+  .loom-row {
+    border-top: 1px solid rgba(58, 47, 82, 0.55);
+  }
+
+  .loom-row:hover {
+    background: rgba(241, 225, 184, 0.02);
+  }
+
+  .loom-mark {
+    padding-top: 1.15rem;
+    font-size: 1.9rem;
+    line-height: 1;
+    color: var(--color-gold);
+    text-align: right;
+    opacity: 0.85;
+  }
+
+  .loom-mark.is-small {
+    font-size: 1.15rem;
+    padding-top: 1.45rem;
+  }
+
+  .loom-mark:hover {
+    opacity: 1;
+  }
+
+  /* Узел эпохи на её родной нити. */
+  .epoch-knot {
+    position: relative;
+  }
+
+  .epoch-knot::before {
+    content: "";
+    position: absolute;
+    left: calc(-1.1rem - 0.55rem + 1px);
+    top: 0.45rem;
+    width: 1.1rem;
+    height: 1.1rem;
+    transform: rotate(45deg);
+    border: 2px solid var(--world);
+    background: var(--color-void);
+    box-shadow: 0 0 14px color-mix(in oklab, var(--world) 70%, transparent);
+  }
+
+  .epoch-title {
+    display: block;
+    font-size: 1.45rem;
+    line-height: 1.2;
+    color: var(--color-gold-soft);
+  }
+
+  .epoch-title:hover {
+    color: var(--world);
+  }
+
+  .epoch-title:focus-visible,
+  .bead a:focus-visible {
+    outline: 2px solid var(--world);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  .epoch-excerpt {
+    margin-top: 0.5rem;
+    max-width: 38ch;
+    font-size: 0.95rem;
+    line-height: 1.55;
+    color: var(--color-mist);
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .epoch-note {
+    margin-top: 0.4rem;
+    font-size: 0.9rem;
+    color: var(--color-dim);
+  }
+
+  .beads {
+    list-style: none;
+    margin: 0.9rem 0 0;
+    padding: 0;
+    display: grid;
+    gap: 0.55rem;
+  }
+
+  .lane-cell:not(.is-home) .beads {
+    margin-top: 0.2rem;
+  }
+
+  .bead {
+    position: relative;
+    line-height: 1.35;
+  }
+
+  .bead::before {
+    content: "";
+    position: absolute;
+    left: calc(-1.1rem - 0.3rem + 1px);
+    top: 0.45rem;
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: var(--world);
+  }
+
+  .bead a {
+    color: var(--color-gold-soft);
+  }
+
+  .bead a:hover {
+    color: var(--world);
+  }
+
+  .bead-place {
+    display: block;
+    font-family: var(--font-sans);
+    font-size: 0.85rem;
+    color: var(--color-dim);
+  }
+
+  /* Выделенная нить: остальные уходят в тень, но остаются на месте. */
+  .loom:not([data-focus="all"]) .lane-cell {
+    opacity: 0.18;
+  }
+
+  .loom[data-focus="titania"] .lane-cell[data-lane="titania"],
+  .loom[data-focus="universe"] .lane-cell[data-lane="universe"],
+  .loom[data-focus="earth"] .lane-cell[data-lane="earth"] {
+    opacity: 1;
+  }
+
+  /* На узком экране нити складываются в одну колонку: эпоха и её события под номером. */
+  @media (max-width: 767px) {
+    .loom {
+      --rail: 3rem;
+    }
+
+    .loom-head {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      column-gap: 0.4rem;
+    }
+
+    .loom-head-rail {
+      display: none;
+    }
+
+    .thread-toggle {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.1rem;
+      padding: 0.4rem 0.5rem;
+    }
+
+    .thread-dot {
+      align-self: flex-start;
+    }
+
+    .loom-row {
+      grid-template-columns: var(--rail) minmax(0, 1fr);
+      column-gap: 0.75rem;
+    }
+
+    .loom-mark {
+      grid-column: 1;
+      grid-row: 1 / span 3;
+      font-size: 1.5rem;
+    }
+
+    .lane-cell {
+      grid-column: 2;
+      min-height: 0;
+      padding-top: 0.7rem;
+      padding-bottom: 0.7rem;
+    }
+
+    .lane-cell.is-empty {
+      display: none;
+    }
+
+    .loom-row .lane-cell.is-home {
+      order: -1;
+      padding-top: 1.2rem;
+    }
+
+    .epoch-excerpt {
+      max-width: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lane-cell,
+    .thread-toggle {
+      transition: none;
+    }
+  }
+</style>
