@@ -6,6 +6,7 @@ import { z } from "zod";
 import { sitePath } from "./paths";
 import { slugify } from "./slug";
 import { inferStoryWorld, type StoryWorld } from "./story-world";
+import { optimizedImageName } from "./canon-images";
 import { extractWikiLinks, type WikiLink } from "./wiki";
 import { applyStoryVisibility, storyVisible } from "./story";
 
@@ -314,7 +315,7 @@ export function canonImageUrl(filename: string | undefined): string | undefined 
   if (!filename) return undefined;
   const name = filename.replaceAll("\\", "/").split("/").pop()?.trim();
   if (!name) return undefined;
-  return sitePath(`/canon-images/${encodeURIComponent(name)}`);
+  return sitePath(`/canon-images/${encodeURIComponent(optimizedImageName(name))}`);
 }
 
 function portraitFile(data: Record<string, unknown>, body: string): string | undefined {

@@ -2,12 +2,31 @@
 import { defineConfig } from "astro/config";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
+import fs from "node:fs";
+import path from "node:path";
 
 const projectRoot = fileURLToPath(new URL("..", import.meta.url));
 const vaultDir = fileURLToPath(new URL("../Universe War History", import.meta.url));
 const onGitHubPages = process.env.GITHUB_PAGES === "true";
 
+// После сборки убираем из dist оригиналы PNG/JPG, у которых есть сжатая webp-копия: сайт ссылается только на webp.
+const dropHeavyOriginals = {
+  name: "drop-heavy-canon-originals",
+  hooks: {
+    "astro:build:done": ({ dir }) => {
+      const images = path.join(fileURLToPath(dir), "canon-images");
+      if (!fs.existsSync(images)) return;
+      const names = new Set(fs.readdirSync(images));
+      for (const name of names) {
+        const stem = name.replace(/\.(png|jpe?g)$/i, "");
+        if (stem !== name && names.has(`${stem}.webp`)) fs.rmSync(path.join(images, name));
+      }
+    },
+  },
+};
+
 export default defineConfig({
+  integrations: [dropHeavyOriginals],
   site: onGitHubPages ? "https://megapxdll.github.io" : "http://localhost:4321",
   base: onGitHubPages ? "/UniversalWarScheme" : "/",
   vite: {

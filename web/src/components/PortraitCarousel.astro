@@ -17,6 +17,8 @@ const first = slides[0];
       <script type="application/json" set:html={JSON.stringify(slides)} />
       <img
         src={first.url}
+        decoding="async"
+        fetchpriority="high"
         alt={`${title} — ${first.label}`}
         class:list={[
           "h-auto w-full rounded-2xl border border-line bg-ink object-contain",
