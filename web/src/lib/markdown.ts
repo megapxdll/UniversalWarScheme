@@ -42,7 +42,8 @@ export function pruneEmptySections(markdown: string): string {
 }
 
 export function dropFirstHeading(markdown: string): string {
-  return markdown.replace(/^#{1,3}\s+.+\n+/, "");
+  // Тело заметки может начинаться с пустых строк перед «# Имя».
+  return markdown.replace(/^\s*#{1,3}[ \t]+[^\r\n]+[\r\n]+/, "");
 }
 
 function dropPortraitEmbed(markdown: string, files: string[]): string {

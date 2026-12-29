@@ -1,0 +1,25 @@
+---
+// Текст поля из frontmatter: вики-ссылки [[Имя|подпись]] становятся ссылками, остальной текст остаётся как есть.
+import { getLore } from "../lib/lore";
+import { splitWikiText } from "../lib/wiki";
+
+interface Props {
+  value?: string;
+}
+
+const { value } = Astro.props;
+const lore = getLore();
+const parts = splitWikiText(value ?? "").map((part) =>
+  part.kind === "link" ? { ...part, entity: lore.resolve(part.target) } : { ...part, entity: undefined },
+);
+---
+
+{parts.map((part) =>
+  part.kind === "text" ? (
+    <>{part.text}</>
+  ) : part.entity ? (
+    <a class="text-gold hover:text-gold-soft" href={part.entity.href}>{part.text}</a>
+  ) : (
+    <span class="wiki-missing" title="Страница ещё не создана">{part.text}</span>
+  ),
+)}

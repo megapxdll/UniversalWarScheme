@@ -55,3 +55,28 @@ export function rewriteWikiLinks(
     return `<span class="wiki-missing" title="Страница ещё не создана">${escapeHtml(text)}</span>`;
   });
 }
+
+export type WikiTextPart = { kind: "text"; text: string } | { kind: "link"; text: string; target: string };
+
+/** Делит строку на обычный текст и вики-ссылки, чтобы показать поле frontmatter без сырых [[...]]. */
+export function splitWikiText(value: string): WikiTextPart[] {
+  const parts: WikiTextPart[] = [];
+  let last = 0;
+  for (const match of value.matchAll(WIKI_RE)) {
+    const start = match.index ?? 0;
+    if (start > last) parts.push({ kind: "text", text: value.slice(last, start) });
+    const target = match[1]?.trim() ?? "";
+    const text = (match[2] || target).trim();
+    parts.push(isPlaceholder(target) ? { kind: "text", text } : { kind: "link", text, target });
+    last = start + match[0].length;
+  }
+  if (last < value.length) parts.push({ kind: "text", text: value.slice(last) });
+  return parts;
+}
+
+/** Та же строка простым текстом: подписи ссылок без скобок. */
+export function stripWiki(value: string | undefined): string {
+  return splitWikiText(value ?? "")
+    .map((part) => part.text)
+    .join("");
+}

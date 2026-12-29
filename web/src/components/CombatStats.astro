@@ -1,4 +1,5 @@
 ---
+import WikiText from "./WikiText.astro";
 interface Props {
   strength?: string;
   speed?: string;
@@ -38,19 +39,19 @@ function barWidth(raw?: string): number {
           {abilityType && (
             <div>
               <dt class="rune-label text-dim">Тип способностей</dt>
-              <dd class="mt-1 text-mist">{abilityType}</dd>
+              <dd class="mt-1 text-mist"><WikiText value={abilityType} /></dd>
             </div>
           )}
           {weapon && (
             <div>
               <dt class="rune-label text-dim">Оружие</dt>
-              <dd class="mt-1 text-mist">{weapon}</dd>
+              <dd class="mt-1 text-mist"><WikiText value={weapon} /></dd>
             </div>
           )}
           {fightingStyle && (
             <div class="sm:col-span-2">
               <dt class="rune-label text-dim">Боевой стиль</dt>
-              <dd class="mt-1 text-mist">{fightingStyle}</dd>
+              <dd class="mt-1 text-mist"><WikiText value={fightingStyle} /></dd>
             </div>
           )}
         </dl>

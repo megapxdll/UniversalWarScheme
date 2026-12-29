@@ -1,4 +1,6 @@
 ---
+import WikiText from "./WikiText.astro";
+
 interface Props {
   items: { label: string; value?: string }[];
 }
@@ -13,7 +15,7 @@ const visible = items.filter((item) => item.value);
       {visible.map((item) => (
         <div>
           <dt class="rune-label text-dim">{item.label}</dt>
-          <dd class="mt-1 text-mist">{item.value}</dd>
+          <dd class="mt-1 text-mist"><WikiText value={item.value} /></dd>
         </div>
       ))}
     </dl>

@@ -1,4 +1,5 @@
 ---
+import WikiText from "./WikiText.astro";
 import type { CharacterAbility } from "../lib/lore";
 
 interface Props {
@@ -32,7 +33,7 @@ const kindClass: Record<string, string> = {
                 {ability.kind}
               </span>
             </div>
-            {ability.description && <p class="mt-2 text-sm leading-relaxed text-mist">{ability.description}</p>}
+            {ability.description && <p class="mt-2 text-sm leading-relaxed text-mist"><WikiText value={ability.description} /></p>}
           </li>
         ))}
       </ul>

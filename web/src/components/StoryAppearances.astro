@@ -2,6 +2,7 @@
 import StoryChip from "./StoryChip.astro";
 import { characterStoryLinks } from "../lib/stories";
 import { STORIES } from "../lib/story-world";
+import { stripWiki } from "../lib/wiki";
 import type { LoreEntity } from "../lib/lore";
 
 interface Props {
@@ -21,7 +22,7 @@ const home = STORIES[character.story];
         {local.map((event) => (
           <li>
             <a class="text-gold hover:text-gold-soft" href={event.href}>{event.title}</a>
-            {event.extra.eventPlace && <div class="text-xs text-dim">{event.extra.eventPlace}</div>}
+            {event.extra.eventPlace && <div class="text-xs text-dim">{stripWiki(event.extra.eventPlace)}</div>}
           </li>
         ))}
       </ul>

@@ -101,8 +101,9 @@ const collectionMeta = COLLECTIONS[collection];
     <article>
       <MetaList
         items={[
-          { label: "ФИО", value: entity.extra.fioRu },
-          { label: "ФИО (англ.)", value: entity.extra.fioEn },
+          // У фракций и мест имя совпадает с заголовком — не повторяем его под видом «ФИО».
+          { label: "ФИО", value: entity.type === "character" ? entity.extra.fioRu : undefined },
+          { label: entity.type === "character" ? "ФИО (англ.)" : "Название (англ.)", value: entity.extra.fioEn },
           { label: "Наименование", value: entity.extra.heroNames },
           { label: "Пол", value: entity.extra.gender },
           { label: "Роль", value: entity.extra.role },

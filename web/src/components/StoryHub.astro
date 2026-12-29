@@ -5,6 +5,7 @@ import StoryChip from "./StoryChip.astro";
 import { sitePath } from "../lib/paths";
 import { getStoryHub, locationTree } from "../lib/stories";
 import { STORIES, type StoryWorld } from "../lib/story-world";
+import { stripWiki } from "../lib/wiki";
 
 interface Props {
   world: StoryWorld;
@@ -132,7 +133,7 @@ const sectionTitle = {
                       {event.title}
                     </a>
                   </div>
-                  {event.extra.eventPlace && <p class="mt-1 text-sm text-dim">{event.extra.eventPlace}</p>}
+                  {event.extra.eventPlace && <p class="mt-1 text-sm text-dim">{stripWiki(event.extra.eventPlace)}</p>}
                 </li>
               ))}
             </ol>

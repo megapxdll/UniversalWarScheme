@@ -7,7 +7,7 @@ import { sitePath } from "./paths";
 import { slugify } from "./slug";
 import { inferStoryWorld, type StoryWorld } from "./story-world";
 import { optimizedImageName } from "./canon-images";
-import { extractWikiLinks, type WikiLink } from "./wiki";
+import { extractWikiLinks, stripWiki, type WikiLink } from "./wiki";
 import { applyStoryVisibility, storyVisible } from "./story";
 
 export const ENTITY_TYPES = [
@@ -236,7 +236,8 @@ function excerptFrom(body: string): string {
 }
 
 function bulletField(body: string, label: string): string | undefined {
-  const match = body.match(new RegExp(`^[-*]\\s*${label}:\\s*(.+)$`, "im"));
+  // [ \t]* вместо \s*: пустое поле не должно захватывать следующую строку списка.
+  const match = body.match(new RegExp(`^[-*][ \\t]*${label}:[ \\t]*(.+)$`, "im"));
   const value = match?.[1]?.trim();
   return value || undefined;
 }
@@ -646,6 +647,10 @@ export function entitiesOf(type: EntityType): LoreEntity[] {
 }
 
 export function cardSubtitle(entity: LoreEntity): string {
+  return stripWiki(rawCardSubtitle(entity));
+}
+
+function rawCardSubtitle(entity: LoreEntity): string {
   if (entity.type === "character") {
     const combatHint = [entity.extra.strength, entity.extra.speed, entity.extra.stamina, entity.extra.intellect].some(
       Boolean,
