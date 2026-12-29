@@ -1,0 +1,260 @@
+---
+import Layout from "../components/Layout.astro";
+import { getLore, entitiesOf, type LoreEntity } from "../lib/lore";
+import { splitWikiText, stripWiki } from "../lib/wiki";
+import { sitePath } from "../lib/paths";
+import { STORIES } from "../lib/story-world";
+
+const lore = getLore();
+const locations = entitiesOf("location");
+
+// Все места, на которые ссылается значение поля: вики-ссылки, а если их нет — сам текст.
+function placesIn(value: string | undefined): LoreEntity[] {
+  if (!value) return [];
+  const parts = splitWikiText(value);
+  const targets = parts.flatMap((part) => (part.kind === "link" ? [part.target] : []));
+  const names = targets.length ? targets : [stripWiki(value)];
+  return names
+    .map((name) => lore.resolve(name.trim()))
+    .filter((hit): hit is LoreEntity => Boolean(hit && hit.type === "location"));
+}
+
+const parentOf = new Map<string, LoreEntity>();
+for (const place of locations) {
+  const parent = placesIn(place.extra.parent)[0];
+  if (parent && parent.id !== place.id) parentOf.set(place.id, parent);
+}
+
+const childrenOf = new Map<string, LoreEntity[]>();
+for (const place of locations) {
+  const parent = parentOf.get(place.id);
+  if (!parent) continue;
+  childrenOf.set(parent.id, [...(childrenOf.get(parent.id) ?? []), place]);
+}
+
+// Кто родом отсюда и что здесь случилось.
+const natives = new Map<string, LoreEntity[]>();
+const happened = new Map<string, LoreEntity[]>();
+const push = (map: Map<string, LoreEntity[]>, key: string, entity: LoreEntity) => {
+  const list = map.get(key) ?? [];
+  if (!list.includes(entity)) map.set(key, [...list, entity]);
+};
+for (const character of entitiesOf("character")) {
+  for (const place of placesIn(character.extra.home)) push(natives, place.id, character);
+}
+for (const event of entitiesOf("event")) {
+  for (const place of placesIn(event.extra.eventPlace)) push(happened, place.id, event);
+}
+
+const byTitle = (a: LoreEntity, b: LoreEntity) => a.title.localeCompare(b.title, "ru");
+
+function subtree(place: LoreEntity): LoreEntity[] {
+  return [place, ...(childrenOf.get(place.id) ?? []).flatMap(subtree)];
+}
+function total(place: LoreEntity, map: Map<string, LoreEntity[]>): number {
+  return new Set(subtree(place).flatMap((node) => map.get(node.id) ?? [])).size;
+}
+
+type Node = { place: LoreEntity; depth: number };
+function flatten(place: LoreEntity, depth = 0): Node[] {
+  const kids = (childrenOf.get(place.id) ?? []).slice().sort(byTitle);
+  return [{ place, depth }, ...kids.flatMap((kid) => flatten(kid, depth + 1))];
+}
+
+// Сначала миры, в которых уже есть вложенные места, потом остальные планеты, измерения в конце.
+const roots = locations
+  .filter((place) => !parentOf.has(place.id))
+  .sort((a, b) => {
+    const rank = (p: LoreEntity) =>
+      (childrenOf.get(p.id)?.length ? 0 : 1) * 2 + (p.extra.kind === "измерение" ? 1 : 0) * 4;
+    const story = (p: LoreEntity) => ["earth", "titania", "universe"].indexOf(p.story);
+    return rank(a) - rank(b) || story(a) - story(b) || total(b, natives) - total(a, natives) || byTitle(a, b);
+  });
+const mapped = roots.filter((root) => childrenOf.get(root.id)?.length);
+const single = roots.filter((root) => !childrenOf.get(root.id)?.length);
+
+const SHOWN = 6;
+---
+
+<Layout title="Атлас" description="Миры, страны и города канона Universe War History: что куда входит, кто откуда родом и что где случилось.">
+  <h1 class="mt-3 font-display text-5xl text-gold-soft">Атлас</h1>
+  <p class="mt-4 max-w-2xl text-dim">
+    Места канона, сложенные по принципу «что внутри чего»: планета, страна, город. Под каждым местом — кто оттуда родом и какие события
+    там произошли. Новое место встаёт в атлас само, если в его заметке заполнено поле «входит в».
+  </p>
+
+  <div class="atlas mt-10 grid gap-6 lg:grid-cols-2">
+    {
+      mapped.map((root) => (
+        <section class:list={["atlas-world codex-panel", `world-${root.story}`]} aria-labelledby={`w-${root.slug}`}>
+          <header class="atlas-head">
+            <a id={`w-${root.slug}`} href={root.href} class="font-display text-3xl text-gold-soft hover:text-gold">
+              {root.title}
+            </a>
+            <span class="world-chip px-2 text-xs">{STORIES[root.story].kicker}</span>
+            <p class="atlas-sum">
+              {[root.extra.kind, stripWiki(root.extra.system)].filter(Boolean).join(" · ")}
+              {" · "}
+              {total(root, natives)} родом отсюда · {total(root, happened)} событий
+            </p>
+          </header>
+          {(() => {
+            const people = (natives.get(root.id) ?? []).slice().sort(byTitle);
+            const events = (happened.get(root.id) ?? []).slice().sort(byTitle);
+            return (
+              <div class="atlas-root">
+                {people.length > 0 && (
+                  <p class="atlas-list">
+                    <span class="text-dim">Родом с планеты: </span>
+                    {people.slice(0, SHOWN).map((person, i) => (
+                      <>
+                        {i > 0 && ", "}
+                        <a href={person.href} class="text-mist hover:text-gold">{person.title}</a>
+                      </>
+                    ))}
+                    {people.length > SHOWN && <span class="text-dim"> и ещё {people.length - SHOWN}</span>}
+                  </p>
+                )}
+                {events.length > 0 && (
+                  <p class="atlas-list">
+                    <span class="text-dim">События на планете: </span>
+                    {events.slice(0, SHOWN).map((event, i) => (
+                      <>
+                        {i > 0 && ", "}
+                        <a href={event.href} class="text-mist hover:text-gold">{event.title}</a>
+                      </>
+                    ))}
+                    {events.length > SHOWN && <span class="text-dim"> и ещё {events.length - SHOWN}</span>}
+                  </p>
+                )}
+              </div>
+            );
+          })()}
+          <ol class="atlas-tree">
+            {flatten(root)
+              .slice(1)
+              .map(({ place, depth }) => {
+                const people = (natives.get(place.id) ?? []).slice().sort(byTitle);
+                const events = (happened.get(place.id) ?? []).slice().sort(byTitle);
+                return (
+                  <li class="atlas-node" style={`--depth:${depth - 1}`}>
+                    <div class="atlas-name">
+                      <a href={place.href} class="font-display text-xl text-gold-soft hover:text-gold">
+                        {place.title}
+                      </a>
+                      {place.extra.kind && <span class="rune-label text-dim">{place.extra.kind}</span>}
+                    </div>
+                    {people.length > 0 && (
+                      <p class="atlas-list">
+                        <span class="text-dim">Родом отсюда: </span>
+                        {people.slice(0, SHOWN).map((person, i) => (
+                          <>
+                            {i > 0 && ", "}
+                            <a href={person.href} class="text-mist hover:text-gold">{person.title}</a>
+                          </>
+                        ))}
+                        {people.length > SHOWN && <span class="text-dim"> и ещё {people.length - SHOWN}</span>}
+                      </p>
+                    )}
+                    {events.length > 0 && (
+                      <p class="atlas-list">
+                        <span class="text-dim">События: </span>
+                        {events.map((event, i) => (
+                          <>
+                            {i > 0 && ", "}
+                            <a href={event.href} class="text-mist hover:text-gold">{event.title}</a>
+                          </>
+                        ))}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+          </ol>
+        </section>
+      ))
+    }
+  </div>
+
+  <section class="mt-14" aria-labelledby="other-worlds">
+    <h2 id="other-worlds" class="font-display text-3xl text-gold-soft">Другие миры</h2>
+    <p class="mt-2 text-sm text-dim">Внутри них пока не отмечено ни одной страны или города.</p>
+    <ul class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {
+        single.map((place) => (
+          <li class:list={["atlas-chip codex-row", `world-${place.story}`]}>
+            <a href={place.href} class="font-display text-xl text-gold-soft hover:text-gold">{place.title}</a>
+            <span class="block text-sm text-dim">
+              {[place.extra.kind, `${total(place, natives)} родом`, `${total(place, happened)} событий`].join(" · ")}
+            </span>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <p class="mt-10 text-sm text-dim">
+    Списком: <a class="text-gold hover:text-gold-soft" href={sitePath("/locations")}>все локации</a>.
+  </p>
+</Layout>
+
+<style>
+  /* Каждый мир — лист атласа с кромкой цвета своей истории. */
+  .atlas-world {
+    padding: 1.5rem 1.5rem 1.25rem 1.75rem;
+    border-left: 3px solid var(--world);
+  }
+  .atlas-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem 0.75rem;
+  }
+  .atlas-sum {
+    flex-basis: 100%;
+    font-size: 0.875rem;
+    color: var(--color-dim);
+  }
+  .atlas-tree {
+    margin-top: 1.25rem;
+    display: grid;
+    gap: 0.9rem;
+  }
+  /* Ветка дерева: вертикальная нить слева и отступ по глубине. */
+  .atlas-node {
+    position: relative;
+    margin-left: calc(var(--depth) * 1.5rem);
+    padding-left: 1.1rem;
+    border-left: 1px solid color-mix(in oklab, var(--world) 45%, transparent);
+  }
+  .atlas-node::before {
+    content: "";
+    position: absolute;
+    left: -4px;
+    top: 0.85rem;
+    width: 7px;
+    height: 7px;
+    transform: rotate(45deg);
+    background: var(--world);
+    box-shadow: 0 0 8px var(--world);
+  }
+  .atlas-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.6rem;
+  }
+  .atlas-list {
+    margin-top: 0.25rem;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    max-width: 60ch;
+  }
+  .atlas-root {
+    margin-top: 0.75rem;
+  }
+  .atlas-chip {
+    padding: 0.75rem 1rem;
+    border-left: 3px solid var(--world);
+  }
+</style>
