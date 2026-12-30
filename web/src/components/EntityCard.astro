@@ -10,9 +10,23 @@ const { entity } = Astro.props;
 const subtitle = cardSubtitle(entity);
 const portrait = entity.extra.portraitUrl;
 const isCharacter = entity.type === "character";
+// Инициалы для арки без портрета: «Тёмный паразит» → «ТП», «Тал» → «Т».
+const initials = entity.title
+  .split(/[\s-]+/)
+  .filter(Boolean)
+  .slice(0, 2)
+  .map((word) => word[0]?.toUpperCase())
+  .join("");
 ---
 
-<a href={entity.href} class="lamp codex-panel group flex gap-5 p-5">
+<a href={entity.href} class:list={["lamp codex-panel group flex gap-5 p-5", `world-${entity.story}`]}>
+  {
+    !portrait && isCharacter && (
+      <div class="arch-frame arch-empty h-32 w-24 shrink-0 overflow-hidden" aria-hidden="true">
+        {initials}
+      </div>
+    )
+  }
   {
     portrait && (
       <div class:list={["shrink-0 overflow-hidden", isCharacter ? "arch-frame h-32 w-24" : "h-24 w-40 rounded-md border border-line"]}>

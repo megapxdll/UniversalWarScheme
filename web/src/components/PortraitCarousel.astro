@@ -15,17 +15,16 @@ const first = slides[0];
   first && (
     <div class:list={["portrait-carousel w-full", wide ? "max-w-5xl" : "max-w-[20rem]"]} data-carousel>
       <script type="application/json" set:html={JSON.stringify(slides)} />
-      <img
-        src={first.url}
-        decoding="async"
-        fetchpriority="high"
-        alt={`${title} — ${first.label}`}
-        class:list={[
-          "h-auto w-full rounded-2xl border border-line bg-ink object-contain",
-          wide ? "max-h-[34rem]" : "max-h-[36rem]",
-        ]}
-        data-frame
-      />
+      <div class="portrait-plate border border-line bg-ink">
+        <img
+          src={first.url}
+          decoding="async"
+          fetchpriority="high"
+          alt={`${title} — ${first.label}`}
+          class:list={["block h-auto w-full object-contain", wide ? "max-h-[34rem]" : "max-h-[36rem]"]}
+          data-frame
+        />
+      </div>
       {/* Подпись нужна, только когда есть из чего выбирать; у одиночной картинки это имя файла или «основной». */}
       {slides.length > 1 && <p class="mt-2 text-sm text-mist" data-label>{first.label}</p>}
       {slides.length > 1 && (
