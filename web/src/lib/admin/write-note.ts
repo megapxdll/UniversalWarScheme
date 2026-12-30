@@ -11,6 +11,7 @@ export const TYPE_FOLDERS: Record<EntityType, string> = {
   location: "04_Locations",
   faction: "05_Factions",
   rule: "06_Rules",
+  artifact: "07_Artifacts",
   season: "08_Seasons",
   episode: "08_Seasons",
 };
@@ -508,6 +509,8 @@ export function renderNote(payload: CreatePayload, wikiTitle?: string): string {
     case "period":
       return periodMarkdown(title, aliases, payload.fields);
     case "rule":
+    case "artifact":
+      // Артефакт пока заводится той же формой, что и правило; тип исправляется в заметке.
       return ruleMarkdown(title, payload.fields);
     case "season":
       return seasonMarkdown(title, payload.fields);

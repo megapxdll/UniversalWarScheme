@@ -174,6 +174,7 @@ export function parseNote(sourcePath: string): ParsedNote {
     "04_Locations": "location",
     "05_Factions": "faction",
     "06_Rules": "rule",
+    "07_Artifacts": "artifact",
   };
   const type = ((ENTITY_TYPES as readonly string[]).includes(fmType) ? fmType : folderType[rel.split("/")[0]]) as
     | EntityType

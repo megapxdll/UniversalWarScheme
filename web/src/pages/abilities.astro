@@ -1,0 +1,242 @@
+---
+import Layout from "../components/Layout.astro";
+import { ABILITY_KINDS, entitiesOf } from "../lib/lore";
+import { STORIES, STORY_WORLDS } from "../lib/story-world";
+import { splitElements } from "../lib/kut";
+import { stripWiki } from "../lib/wiki";
+import { sitePath } from "../lib/paths";
+
+const owners = entitiesOf("character")
+  .filter((character) => character.abilities.length > 0)
+  .sort((a, b) => a.title.localeCompare(b.title, "ru"));
+const total = owners.reduce((sum, owner) => sum + owner.abilities.length, 0);
+const kindCount = Object.fromEntries(
+  ABILITY_KINDS.map((kind) => [kind, owners.reduce((sum, o) => sum + o.abilities.filter((a) => a.kind === kind).length, 0)]),
+);
+// Ультимативные первыми: они самые редкие и самые узнаваемые.
+const ORDER: Record<string, number> = { ультимативная: 0, активная: 1, пассивная: 2 };
+---
+
+<Layout title="Способности" description="Все способности персонажей Universe War History: активные, пассивные и ультимативные, с поиском.">
+  <h1 class="mt-3 font-display text-5xl text-gold-soft">Способности</h1>
+  <p class="mt-4 max-w-2xl text-dim">
+    {total} способностей у {owners.length} персонажей. Ищите по названию умения или по имени владельца. Стихии и классы Кут — на
+    странице <a class="text-gold hover:text-gold-soft" href={sitePath("/elements")}>«Стихии»</a>.
+  </p>
+
+  <form class="ab-filters codex-panel mt-8" data-ab-filters role="search" aria-label="Фильтр способностей" onsubmit="return false">
+    <label class="ab-search">
+      <span class="sr-only">Умение или персонаж</span>
+      <input type="search" name="q" placeholder="Умение или персонаж, например «блинк»" autocomplete="off" />
+    </label>
+    <fieldset class="ab-toggle">
+      <legend class="sr-only">Тип</legend>
+      <label><input type="radio" name="kind" value="" checked /><span>Все типы</span></label>
+      {
+        ABILITY_KINDS.map((kind) => (
+          <label>
+            <input type="radio" name="kind" value={kind} />
+            <span>
+              {kind} <small>{kindCount[kind]}</small>
+            </span>
+          </label>
+        ))
+      }
+    </fieldset>
+    <fieldset class="ab-toggle">
+      <legend class="sr-only">История</legend>
+      <label><input type="radio" name="story" value="" checked /><span>Все истории</span></label>
+      {
+        STORY_WORLDS.map((world) => (
+          <label class={`world-${world}`}>
+            <input type="radio" name="story" value={world} />
+            <span>{STORIES[world].title}</span>
+          </label>
+        ))
+      }
+    </fieldset>
+    <p class="text-sm text-dim" aria-live="polite">
+      Показано <span data-ab-shown>{total}</span> из {total}
+    </p>
+  </form>
+
+  <ul class="ab-owners mt-8">
+    {
+      owners.map((owner) => (
+        <li class:list={["ab-owner codex-panel", `world-${owner.story}`]} data-owner data-story={owner.story} data-name={owner.title.toLowerCase()}>
+          <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <a href={owner.href} class="font-display text-2xl text-gold-soft hover:text-gold">{owner.title}</a>
+            {splitElements(owner.extra.element).map((element) => (
+              <span class="rune-label text-dim">{element}</span>
+            ))}
+          </div>
+          <ul class="ab-list mt-3">
+            {owner.abilities
+              .slice()
+              .sort((a, b) => ORDER[a.kind] - ORDER[b.kind])
+              .map((ability) => (
+                <li class="ab-item" data-ability data-kind={ability.kind} data-name={ability.name.toLowerCase()}>
+                  <span class:list={["ab-chip", `ab-${ability.kind}`]}>{ability.name}</span>
+                  {ability.description && <span class="ab-desc">{stripWiki(ability.description)}</span>}
+                </li>
+              ))}
+          </ul>
+        </li>
+      ))
+    }
+  </ul>
+  <p class="mt-8 text-dim" data-ab-empty hidden>Ничего не нашлось. Попробуйте другое слово или снимите фильтр.</p>
+</Layout>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>("[data-ab-filters]");
+  const owners = [...document.querySelectorAll<HTMLElement>("[data-owner]")];
+  const shown = document.querySelector("[data-ab-shown]");
+  const empty = document.querySelector<HTMLElement>("[data-ab-empty]");
+  const KEYS = ["q", "kind", "story"] as const;
+
+  function apply() {
+    const data = new FormData(form!);
+    const q = String(data.get("q") ?? "").trim().toLowerCase();
+    const kind = String(data.get("kind") ?? "");
+    const story = String(data.get("story") ?? "");
+    let visible = 0;
+    for (const owner of owners) {
+      const ownerHit = Boolean(q) && (owner.dataset.name ?? "").includes(q);
+      let count = 0;
+      if (!story || owner.dataset.story === story) {
+        for (const item of owner.querySelectorAll<HTMLElement>("[data-ability]")) {
+          // Имя владельца в поиске показывает все его умения нужного типа.
+          const ok = (!kind || item.dataset.kind === kind) && (!q || ownerHit || (item.dataset.name ?? "").includes(q));
+          item.hidden = !ok;
+          if (ok) count += 1;
+        }
+      }
+      owner.hidden = count === 0;
+      visible += count;
+    }
+    if (shown) shown.textContent = String(visible);
+    if (empty) empty.hidden = visible > 0;
+    const url = new URL(location.href);
+    for (const [key, value] of [["q", q], ["kind", kind], ["story", story]] as const) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    history.replaceState(null, "", url);
+  }
+
+  if (form) {
+    const params = new URL(location.href).searchParams;
+    for (const key of KEYS) {
+      const value = params.get(key);
+      const field = form.elements.namedItem(key);
+      if (!value || !field) continue;
+      if (field instanceof RadioNodeList || field instanceof HTMLInputElement) field.value = value;
+    }
+    form.addEventListener("input", apply);
+    form.addEventListener("change", apply);
+    apply();
+  }
+</script>
+
+<style>
+  .ab-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.25rem;
+    padding: 1.1rem 1.25rem;
+  }
+  .ab-search {
+    flex: 1 1 100%;
+  }
+  .ab-search input {
+    width: 100%;
+    border-radius: 0.375rem;
+    border: 1px solid var(--color-line);
+    background: rgba(17, 13, 27, 0.7);
+    color: var(--color-mist);
+    padding: 0.5rem 0.75rem;
+  }
+  .ab-search input:focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 1px;
+  }
+  .ab-toggle {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .ab-toggle label {
+    cursor: pointer;
+  }
+  .ab-toggle input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .ab-toggle span {
+    display: inline-block;
+    border-radius: 999px;
+    border: 1px solid var(--color-line);
+    padding: 0.2rem 0.8rem;
+    font-size: 0.95rem;
+    color: var(--color-mist);
+  }
+  .ab-toggle small {
+    color: var(--color-dim);
+  }
+  .ab-toggle input:checked + span {
+    border-color: var(--world, var(--color-gold));
+    background: color-mix(in oklab, var(--world, var(--color-gold)) 20%, transparent);
+    color: var(--color-gold-soft);
+  }
+  .ab-toggle input:focus-visible + span {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
+  }
+  .ab-owners {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr));
+    align-items: start;
+  }
+  .ab-owner {
+    padding: 1.1rem 1.25rem;
+    border-left: 3px solid var(--world);
+  }
+  .ab-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.5rem;
+  }
+  /* Умение с описанием занимает всю строку, чтобы текст читался. */
+  .ab-item:has(.ab-desc) {
+    flex-basis: 100%;
+  }
+  .ab-chip {
+    display: inline-block;
+    border-radius: 999px;
+    border: 1px solid var(--color-line);
+    padding: 0.1rem 0.7rem;
+    font-size: 0.95rem;
+    color: var(--color-mist);
+  }
+  .ab-активная {
+    border-color: color-mix(in oklab, var(--color-gold) 45%, transparent);
+    color: var(--color-gold);
+  }
+  .ab-ультимативная {
+    border-color: var(--color-gold);
+    color: var(--color-gold-soft);
+    background: color-mix(in oklab, var(--color-gold) 14%, transparent);
+  }
+  .ab-desc {
+    display: block;
+    margin: 0.3rem 0 0.2rem 0.75rem;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--color-dim);
+    max-width: 60ch;
+  }
+</style>

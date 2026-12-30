@@ -1,0 +1,148 @@
+---
+import Layout from "../components/Layout.astro";
+import { entitiesOf, getLore, type LoreEntity } from "../lib/lore";
+import { KUT_CLASSES, KUT_ELEMENTS, classesOf, isKutElement, splitElements } from "../lib/kut";
+import { sitePath } from "../lib/paths";
+
+const lore = getLore();
+const characters = entitiesOf("character");
+const byTitle = (a: LoreEntity, b: LoreEntity) => a.title.localeCompare(b.title, "ru");
+
+const holders = new Map<string, LoreEntity[]>();
+for (const character of characters) {
+  for (const element of splitElements(character.extra.element)) {
+    holders.set(element, [...(holders.get(element) ?? []), character]);
+  }
+}
+const canonical = KUT_ELEMENTS.map((element) => ({ element, members: (holders.get(element) ?? []).sort(byTitle) }));
+const other = [...holders]
+  .filter(([element]) => !isKutElement(element))
+  .map(([element, members]) => ({ element, members: members.sort(byTitle) }))
+  .sort((a, b) => b.members.length - a.members.length || a.element.localeCompare(b.element, "ru"));
+const marked = new Set([...holders.values()].flat()).size;
+
+const classMembers = new Map<string, LoreEntity[]>();
+for (const character of characters) {
+  for (const kutClass of classesOf(character)) {
+    classMembers.set(kutClass.id, [...(classMembers.get(kutClass.id) ?? []), character]);
+  }
+}
+const classes = KUT_CLASSES.map((name) => lore.resolve(name))
+  .filter((hit): hit is LoreEntity => Boolean(hit))
+  .map((kutClass) => ({ kutClass, members: (classMembers.get(kutClass.id) ?? []).sort(byTitle) }));
+
+const rule = lore.resolve("Категоризация Кут");
+const SHOWN = 12;
+---
+
+<Layout title="Стихии" description="Стихийные Кут и формы Кут на Земле: кто какой стихией владеет в каноне Universe War History.">
+  <h1 class="mt-3 font-display text-5xl text-gold-soft">Стихии</h1>
+  <p class="mt-4 max-w-2xl text-dim">
+    Девять стихийных Кут из правила{" "}
+    {rule ? <a href={rule.href} class="text-gold hover:text-gold-soft">«Категоризация Кут»</a> : "«Категоризация Кут»"}{" "}
+    и формы Кут, которые появились на Земле. Стихия отмечена у {marked} из {characters.length} персонажей; кого нет в списке, у того
+    поле «стихия» в заметке пока пустое.
+  </p>
+
+  <section class="mt-10" aria-labelledby="kut-elements">
+    <h2 id="kut-elements" class="font-display text-3xl text-gold-soft">Стихийные Кут</h2>
+    <ul class="element-grid mt-6">
+      {
+        canonical.map(({ element, members }) => (
+          <li class="element-card codex-panel" data-element={element}>
+            <div class="flex items-baseline justify-between gap-3">
+              <h3 class="font-display text-2xl text-gold-soft">{element}</h3>
+              <span class="text-sm text-dim">{members.length || "—"}</span>
+            </div>
+            {members.length ? (
+              <p class="mt-2 text-sm leading-6">
+                {members.slice(0, SHOWN).map((member, i) => (
+                  <>
+                    {i > 0 && ", "}
+                    <a href={member.href} class="text-mist hover:text-gold">{member.title}</a>
+                  </>
+                ))}
+                {members.length > SHOWN && <span class="text-dim"> и ещё {members.length - SHOWN}</span>}
+              </p>
+            ) : (
+              <p class="mt-2 text-sm text-dim">Пока ни у кого не отмечена.</p>
+            )}
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  {
+    other.length > 0 && (
+      <section class="mt-12" aria-labelledby="kut-other">
+        <h2 id="kut-other" class="font-display text-3xl text-gold-soft">Другие проявления</h2>
+        <p class="mt-2 max-w-2xl text-sm text-dim">
+          Значения из поля «стихия», которых нет среди девяти стихийных Кут. Связаны ли они с какой-то из стихий, в каноне не закреплено.
+        </p>
+        <ul class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {other.map(({ element, members }) => (
+            <li class="codex-row px-4 py-3">
+              <span class="font-display text-xl text-gold-soft">{element}</span>
+              <span class="block text-sm">
+                {members.map((member, i) => (
+                  <>
+                    {i > 0 && ", "}
+                    <a href={member.href} class="text-mist hover:text-gold">{member.title}</a>
+                  </>
+                ))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  <section class="mt-14" aria-labelledby="kut-classes">
+    <h2 id="kut-classes" class="font-display text-3xl text-gold-soft">Формы и классы Кут</h2>
+    <p class="mt-2 max-w-2xl text-sm text-dim">
+      Классы из раздела правил «Классы». Персонаж попадает в класс, если класс указан у него в поле «фракция».
+    </p>
+    <ul class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {
+        classes.map(({ kutClass, members }) => (
+          <li class="codex-row px-4 py-3">
+            <a href={kutClass.href} class="font-display text-xl text-gold-soft hover:text-gold">{kutClass.title}</a>
+            <span class="ml-2 text-sm text-dim">{members.length || "—"}</span>
+            {kutClass.excerpt && !kutClass.excerpt.startsWith("-") && (
+              <span class="mt-1 block text-sm leading-5 text-dim">{kutClass.excerpt.slice(0, 140)}</span>
+            )}
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <p class="mt-10 text-sm text-dim">
+    Умения персонажей собраны на странице <a class="text-gold hover:text-gold-soft" href={sitePath("/abilities")}>«Способности»</a>.
+  </p>
+</Layout>
+
+<style>
+  .element-grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  }
+  .element-card {
+    --element: var(--color-gold);
+    padding: 1.1rem 1.25rem;
+    border-top: 3px solid var(--element);
+  }
+  /* Свой цвет у каждой стихии — только кромка, чтобы не спорить с цветами историй. */
+  .element-card[data-element="Огонь"] { --element: #d9693f; }
+  .element-card[data-element="Вода"] { --element: #4f9fd6; }
+  .element-card[data-element="Земля"] { --element: #a8875a; }
+  .element-card[data-element="Ветер"] { --element: #9fd3c4; }
+  .element-card[data-element="Лёд"] { --element: #bfe3f5; }
+  .element-card[data-element="Молния"] { --element: #e8d15a; }
+  .element-card[data-element="Свет"] { --element: #f3e6b8; }
+  .element-card[data-element="Тьма"] { --element: #7a5aa8; }
+  .element-card[data-element="Природа"] { --element: #6fae5f; }
+</style>

@@ -1,0 +1,37 @@
+---
+import Layout from "../components/Layout.astro";
+import { entitiesOf } from "../lib/lore";
+import { sitePath } from "../lib/paths";
+
+const characters = entitiesOf("character");
+const abilities = characters.reduce((sum, character) => sum + character.abilities.length, 0);
+
+// Справочные разделы канона: всё, что описывает устройство мира, а не сюжет.
+const sections = [
+  { href: "/races", title: "Расы", note: "Люди, мутанты, титаниды, титаны, демоны и другие народы.", count: `${characters.length} персонажей` },
+  { href: "/elements", title: "Стихии", note: "Девять стихийных Кут и формы Кут, появившиеся на Земле.", count: "9 стихий" },
+  { href: "/abilities", title: "Способности", note: "Умения персонажей с поиском по названию и типу.", count: `${abilities} умений` },
+  { href: "/factions", title: "Фракции", note: "Команды, ордены, армии и семьи.", count: `${entitiesOf("faction").length} фракций` },
+  { href: "/rules", title: "Правила мира", note: "Как устроены Кут, перерождения, поколения и тёмная энергия.", count: `${entitiesOf("rule").length} правил` },
+  { href: "/artifacts", title: "Артефакты", note: "Предметы силы: меч Тьмы, копьё Адама, щит Аегиса.", count: `${entitiesOf("artifact").length} артефакта` },
+  { href: "/atlas", title: "Атлас", note: "Планеты, страны и города: что внутри чего.", count: `${entitiesOf("location").length} мест` },
+];
+---
+
+<Layout title="Кодекс" description="Справочник канона Universe War History: расы, стихии, способности, фракции, правила и места.">
+  <h1 class="mt-3 font-display text-5xl text-gold-soft">Кодекс</h1>
+  <p class="mt-4 max-w-2xl text-dim">Справочник мира: из чего он состоит и по каким законам живёт. Сюжет — в «Хронологии» и «Книге».</p>
+  <ul class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    {
+      sections.map((section) => (
+        <li>
+          <a href={sitePath(section.href)} class="lamp codex-panel group flex h-full flex-col p-6">
+            <span class="font-display text-3xl text-gold-soft transition-colors group-hover:text-gold">{section.title}</span>
+            <span class="mt-2 text-dim">{section.note}</span>
+            <span class="rune-label mt-auto pt-4 text-dim">{section.count}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</Layout>

@@ -15,6 +15,7 @@ export const ENTITY_TYPES = [
   "location",
   "faction",
   "rule",
+  "artifact",
   "event",
   "period",
   "season",
@@ -43,6 +44,11 @@ export const COLLECTIONS = {
     type: "rule" as const,
     title: "Правила мира",
     singular: "Правило",
+  },
+  artifacts: {
+    type: "artifact" as const,
+    title: "Артефакты",
+    singular: "Артефакт",
   },
   events: {
     type: "event" as const,
@@ -73,6 +79,7 @@ export const TYPE_LABELS: Record<EntityType, string> = {
   location: "Локация",
   faction: "Фракция",
   rule: "Правило",
+  artifact: "Артефакт",
   event: "Событие",
   period: "Период",
   season: "Сезон",
@@ -86,6 +93,7 @@ const FOLDER_TYPE: Record<string, EntityType> = {
   "04_Locations": "location",
   "05_Factions": "faction",
   "06_Rules": "rule",
+  "07_Artifacts": "artifact",
 };
 
 const Frontmatter = z
