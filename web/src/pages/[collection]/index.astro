@@ -4,6 +4,8 @@ import EntityCard from "../../components/EntityCard.astro";
 import { COLLECTIONS, entitiesOf, isCollectionKey } from "../../lib/lore";
 import { sortEntitiesForCollection } from "../../lib/chronology";
 import { sitePath } from "../../lib/paths";
+import CharacterFilters from "../../components/CharacterFilters.astro";
+import { characterFacets } from "../../lib/character-facets";
 
 export function getStaticPaths() {
   // Сезоны и серии рендерят свои страницы в src/pages/seasons и src/pages/episodes.
@@ -21,6 +23,7 @@ if (!isCollectionKey(collection)) {
 
 const meta = COLLECTIONS[collection];
 const entities = sortEntitiesForCollection(entitiesOf(meta.type));
+const facets = collection === "characters" ? characterFacets(entities) : undefined;
 ---
 
 <Layout title={meta.title} description={`Канон: ${meta.title.toLowerCase()} вселенной Universe War History.`}>
@@ -41,7 +44,34 @@ const entities = sortEntitiesForCollection(entitiesOf(meta.type));
       </p>
     )
   }
-  <div class="mt-8 grid gap-4 md:grid-cols-2">
-    {entities.map((entity) => <EntityCard entity={entity} />)}
+  {facets && <CharacterFilters facets={facets} />}
+  <div class="mt-8 grid gap-4 md:grid-cols-2" data-card-grid>
+    {
+      entities.map((entity) => {
+        const card = facets?.cards.get(entity.id);
+        return card ? (
+          <div
+            class="grid"
+            data-card
+            data-story={entity.story}
+            data-race={card.race}
+            data-life={card.life}
+            data-factions={card.factions.join("|")}
+            data-name={card.search}
+          >
+            <EntityCard entity={entity} />
+          </div>
+        ) : (
+          <EntityCard entity={entity} />
+        );
+      })
+    }
   </div>
+  {
+    facets && (
+      <p class="mt-8 text-dim" data-empty hidden>
+        Под эти условия не подошёл ни один персонаж. Снимите один из фильтров.
+      </p>
+    )
+  }
 </Layout>
