@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import { lifeGroup, raceGroup } from "../src/lib/character-facets";
 
 describe("группы для фильтра персонажей", () => {
-  test("раса: мутант важнее человека, титанид отдельно от титанов", () => {
-    expect(raceGroup("человек / мутант")).toBe("Мутант");
-    expect(raceGroup("суккуб / первый мутант")).toBe("Мутант");
+  test("раса: мутант — подвид человека, титанид отдельно от титанов", () => {
+    expect(raceGroup("человек / мутант")).toBe("Человек (мутант)");
+    expect(raceGroup("суккуб / первый мутант")).toBe("Человек (мутант)");
     expect(raceGroup("титанид")).toBe("Титанид");
     expect(raceGroup("землянин титанид")).toBe("Титанид");
     expect(raceGroup("потомок титана и человека")).toBe("Титан и потомки титанов");

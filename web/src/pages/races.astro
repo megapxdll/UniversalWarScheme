@@ -1,0 +1,134 @@
+---
+import Layout from "../components/Layout.astro";
+import { entitiesOf, getLore, type LoreEntity } from "../lib/lore";
+import { MUTANT, raceGroup } from "../lib/character-facets";
+import { STORIES, STORY_WORLDS } from "../lib/story-world";
+import { sitePath } from "../lib/paths";
+
+const lore = getLore();
+const characters = entitiesOf("character");
+
+// Заметка-правило, где раса описана подробно. Только то, что уже есть в vault.
+const RULES: Record<string, string> = {
+  [MUTANT]: "Мутанты",
+  Титанид: "Титаны, титаниды и демоны",
+  "Титан и потомки титанов": "Титаны, титаниды и демоны",
+  Демон: "Титаны, титаниды и демоны",
+};
+const ruleFor = (group: string): LoreEntity | undefined => {
+  if (RULES[group]) return lore.resolve(RULES[group]);
+  if (group.toLowerCase().startsWith("ортраксиан")) return lore.resolve("Раса Разрушителя");
+  return undefined;
+};
+
+const groups = new Map<string, LoreEntity[]>();
+for (const character of characters) {
+  const group = raceGroup(character.extra.race);
+  groups.set(group, [...(groups.get(group) ?? []), character]);
+}
+
+// Люди и мутанты рядом, потом титанийские расы, потом редкие; «не указана» в конце.
+const ORDER = ["Человек", MUTANT, "Титанид", "Титан и потомки титанов", "Демон"];
+const rank = (group: string) => (group === "Не указана" ? 99 : ORDER.includes(group) ? ORDER.indexOf(group) : 50);
+const sections = [...groups]
+  .map(([group, members]) => ({
+    group,
+    members: members.slice().sort((a, b) => a.title.localeCompare(b.title, "ru")),
+    rule: ruleFor(group),
+    worlds: STORY_WORLDS.map((world) => ({ world, count: members.filter((m) => m.story === world).length })).filter(
+      (item) => item.count > 0,
+    ),
+  }))
+  .sort((a, b) => rank(a.group) - rank(b.group) || b.members.length - a.members.length || a.group.localeCompare(b.group, "ru"));
+const slug = (group: string) => `race-${sections.findIndex((section) => section.group === group)}`;
+---
+
+<Layout title="Расы" description="Расы и народы канона Universe War History: кто к какой расе относится и где о ней прочитать.">
+  <h1 class="mt-3 font-display text-5xl text-gold-soft">Расы</h1>
+  <p class="mt-4 max-w-2xl text-dim">
+    Персонажи по расам. Мутанты стоят рядом с людьми: в каноне это эволюционный подвид человека, а не отдельная раса. Близкие
+    варианты собраны в одну группу, точное значение видно в карточке персонажа.
+  </p>
+
+  <nav class="mt-6 flex flex-wrap gap-2" aria-label="Расы">
+    {
+      sections.map((section) => (
+        <a href={`#${slug(section.group)}`} class="codex-row px-3 py-1 text-sm text-mist hover:text-gold">
+          {section.group} <span class="text-dim">{section.members.length}</span>
+        </a>
+      ))
+    }
+  </nav>
+
+  <div class="mt-10 grid gap-6">
+    {
+      sections.map((section) => (
+        <section id={slug(section.group)} class="codex-panel race-panel" aria-labelledby={`${slug(section.group)}-h`}>
+          <header class="flex flex-wrap items-baseline gap-x-4 gap-y-2">
+            <h2 id={`${slug(section.group)}-h`} class="font-display text-3xl text-gold-soft">
+              {section.group}
+            </h2>
+            <span class="text-dim">{section.members.length} персонажей</span>
+            <span class="flex flex-wrap gap-2">
+              {section.worlds.map((item) => (
+                <a
+                  href={sitePath(`/characters/?story=${item.world}&race=${encodeURIComponent(section.group)}`)}
+                  class:list={["world-chip px-2 text-xs", `world-${item.world}`]}
+                >
+                  {STORIES[item.world].title} {item.count}
+                </a>
+              ))}
+            </span>
+          </header>
+          {section.rule && (
+            <p class="mt-2 text-sm">
+              <span class="text-dim">Подробно: </span>
+              <a href={section.rule.href} class="text-gold hover:text-gold-soft">{section.rule.title}</a>
+            </p>
+          )}
+          <ul class="race-members mt-4">
+            {section.members.map((member) => (
+              <li>
+                <a href={member.href} class:list={["race-member", `world-${member.story}`]}>
+                  {member.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))
+    }
+  </div>
+</Layout>
+
+<style>
+  .race-panel {
+    padding: 1.5rem;
+  }
+  .race-members {
+    columns: 14rem auto;
+    column-gap: 1.5rem;
+  }
+  .race-members li {
+    break-inside: avoid;
+    padding: 0.15rem 0;
+  }
+  /* Точка цвета мира перед именем. */
+  .race-member {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--color-mist);
+  }
+  .race-member::before {
+    content: "";
+    width: 0.35rem;
+    height: 0.35rem;
+    border-radius: 50%;
+    background: var(--world);
+    flex-shrink: 0;
+  }
+  .race-member:hover {
+    color: var(--color-gold);
+  }
+</style>

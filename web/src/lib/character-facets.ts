@@ -17,12 +17,15 @@ export type CharacterFacetSet = {
   lives: Option[];
 };
 
-// Группы для фильтра, а не канон: «человек / мутант» и «первый мутант» попадают к мутантам,
-// «потомок титана» и «первородный титан» — к титанам. Исходное значение остаётся на карточке.
+// Группы для фильтра. Мутант — эволюционный подвид человека (автор, 2026-12-30), поэтому группа
+// называется «Человек (мутант)» и стоит рядом с людьми. «Потомок титана» и «первородный титан» — к титанам.
+// Исходное значение остаётся на карточке.
+export const MUTANT = "Человек (мутант)";
+
 export function raceGroup(raw: string | undefined): string {
   const text = stripWiki(raw).toLowerCase();
   if (!text.trim()) return "Не указана";
-  if (text.includes("мутант")) return "Мутант";
+  if (text.includes("мутант")) return MUTANT;
   if (text.includes("титанид")) return "Титанид";
   if (text.includes("титан")) return "Титан и потомки титанов";
   if (text.includes("демон")) return "Демон";
